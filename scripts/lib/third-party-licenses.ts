@@ -1101,8 +1101,9 @@ export async function generateThirdPartyLicenseManifest(input: {
       : [],
   );
   if (failures.length > 0) {
+    // Config loaders may show only the first line, so keep the actionable details on it.
     throw new Error(
-      `Third-party license generation found ${String(failures.length)} invalid package notice${failures.length === 1 ? "" : "s"}:\n${failures.map((failure) => `- ${failure}`).join("\n")}`,
+      `Third-party license generation found ${String(failures.length)} invalid package notice${failures.length === 1 ? "" : "s"}: ${failures.join("; ")}`,
     );
   }
   const packageEntries = packageEntryResults.flatMap((result) =>

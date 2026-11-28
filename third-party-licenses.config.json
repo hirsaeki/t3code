@@ -328,6 +328,16 @@
       }
     },
     {
+      "name": "node-forge",
+      "version": "1.4.3",
+      "license": "BSD-3-Clause",
+      "sourceUrl": "https://github.com/digitalbazaar/forge/tree/v1.4.3",
+      "redistributionReview": {
+        "sourceUrl": "https://github.com/digitalbazaar/forge/blob/v1.4.3/LICENSE",
+        "rationale": "Select the BSD-3-Clause alternative explicitly offered by this version's dual BSD-or-GPLv2 LICENSE. Preserve the installed package's complete copyright and license text, including the alternative terms; do not approve unrelated GPL dependencies."
+      }
+    },
+    {
       "name": "@nornagon/put",
       "version": "0.0.8",
       "license": "MIT",

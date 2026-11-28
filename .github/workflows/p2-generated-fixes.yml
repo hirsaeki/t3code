@@ -1,0 +1,64 @@
+name: P2 generated source verification
+
+on:
+  push:
+    branches: [fix/p2-audit]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          sparse-checkout: |
+            /*
+            !/.repos/
+            !/apps/mobile/modules/t3-terminal/Vendor/**/*.a
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/setup-ci-deps
+      - name: Regenerate translated source catalogs
+        run: |
+          vp run --filter @t3tools/web i18n:generate
+          vp run --filter @t3tools/mobile i18n:generate
+          vp run --filter @t3tools/desktop i18n:generate
+      - name: Format source
+        run: vp fmt
+      - name: Record generated patch and installed license evidence
+        if: always()
+        run: |
+          git rev-parse HEAD > "$RUNNER_TEMP/source-head.txt"
+          git diff --binary --output="$RUNNER_TEMP/generated.patch"
+          git diff --stat
+          node --input-type=module <<'JS'
+          import fs from 'node:fs/promises';
+          import path from 'node:path';
+          const directory = 'node_modules/.pnpm/node-forge@1.4.3/node_modules/node-forge';
+          const packageJson = JSON.parse(await fs.readFile(path.join(directory, 'package.json'), 'utf8'));
+          if (packageJson.name !== 'node-forge' || packageJson.version !== '1.4.3') throw new Error('Unexpected license evidence package');
+          const notices = {};
+          for (const file of await fs.readdir(directory)) {
+            if (/^(?:licen[cs]e|copying|notice)(?:[._-].*)?$/i.test(file)) {
+              notices[file] = await fs.readFile(path.join(directory, file), 'utf8');
+            }
+          }
+          await fs.writeFile(path.join(process.env.RUNNER_TEMP, 'installed-license-evidence.json'), JSON.stringify([{ packageJson, notices }], null, 2));
+          JS
+      - name: Upload generated source patch
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: p2-generated-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/source-head.txt
+            ${{ runner.temp }}/generated.patch
+            ${{ runner.temp }}/installed-license-evidence.json
+          retention-days: 7
+      - name: Check formatting, lint and generated catalogs
+        run: |
+          vp check
+          vp run i18n:check

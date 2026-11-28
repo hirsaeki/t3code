@@ -208,7 +208,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
       },
       {
         label: "a route turns off with no service to run",
-        prints: ["Run `t3 --base-dir <baseDir>` to use t3-fork here."],
+        prints: ["Run `t3-fork --base-dir <baseDir>` to use t3-fork here."],
         installed: false,
         env: "T3CODE_LAN=true\n",
         args: ["--no-lan"],

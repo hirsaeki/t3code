@@ -1,5 +1,4 @@
 import {
-  DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
   ProjectId,
   ProviderDriverKind,
   type ModelSelection,
@@ -787,6 +786,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
               Effect.succeed(instances.find((instance) => instance.instanceId === id)),
           }),
           ServerSettings.layerTest({
+            helperTextGenerationEnabled: true,
             providerInstances: {
               [fallback]: {
                 driver: ProviderDriverKind.make("claudeAgent"),
@@ -822,40 +822,26 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         projectId,
       })
       .pipe(Effect.exit);
-    if (
-      primaryState === "exhausted" ||
-      primaryState === "disabled, fallback disabled for project"
-    ) {
+    if (primaryState !== "ready" && primaryState !== "pending") {
       expect(Exit.isFailure(generated)).toBe(true);
       expect(calls).toEqual([]);
-      if (primaryState === "exhausted" && Exit.isFailure(generated)) {
+      if (Exit.isFailure(generated)) {
         expect(Cause.squash(generated.cause)).toMatchObject({
-          detail: expect.stringContaining("usage limit"),
+          operation: "generateThreadTitle",
+          detail: expect.stringContaining(
+            primaryState === "exhausted" ? "usage limit" : "cannot run this request",
+          ),
         });
       }
       return;
     }
     expect(generated).toEqual(Exit.succeed({ title: "Generated title" }));
-    expect(calls).toEqual([
-      primaryState === "ready" ||
-      primaryState === "pending" ||
-      primaryState === "not installed, fallback disabled for project" ||
-      primaryState === "signed out, fallback failed"
-        ? selection
-        : primaryState === "not installed, fallback model cannot generate text" ||
-            primaryState === "disabled, thread default model cannot generate text"
-          ? {
-              instanceId: fallback,
-              model:
-                DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[ProviderDriverKind.make("claudeAgent")],
-            }
-          : threadDefault,
-    ]);
+    expect(calls).toEqual([selection]);
   }),
 );
 
 it.effect(
-  "a review guide aimed at a text generator falls back to an agent that can read the checkout",
+  "a review guide requires explicitly selecting an agent that can read the checkout",
   () =>
     Effect.gen(function* () {
       const claude = ProviderInstanceId.make("claudeAgent");
@@ -905,7 +891,17 @@ it.effect(
                 getInstance: (id) =>
                   Effect.succeed(instances.find((candidate) => candidate.instanceId === id)),
               }),
-              ServerSettings.layerTest({}),
+              ServerSettings.layerTest({
+                helperTextGenerationEnabled: true,
+                textGenerators: {
+                  openrouter: {
+                    kind: "openaiCompatible",
+                    enabled: true,
+                    baseUrl: "https://openrouter.example.test",
+                    apiKey: "",
+                  },
+                },
+              }),
               Layer.mock(TextGenerators.TextGenerators)({
                 runner: (id) =>
                   Effect.succeed(
@@ -932,13 +928,18 @@ it.effect(
         settledReview: "",
         modelSelection: { instanceId: ProviderInstanceId.make("openrouter"), model: "some/model" },
       };
-      yield* (yield* serviceWith([instance])).generateReviewGuide(input);
-      expect(calls.map((selection) => selection.instanceId)).toEqual([claude]);
+      const service = yield* serviceWith([instance]);
+      const blocked = yield* service.generateReviewGuide(input).pipe(Effect.flip);
+      expect(blocked.detail).toContain("helper requests never switch accounts automatically");
+      expect(calls).toEqual([]);
 
-      // With no agent ready, it says what is missing instead of looking up a provider by that id.
+      const selectedAgent = { instanceId: claude, model: "agent-model" };
+      yield* service.generateReviewGuide({ ...input, modelSelection: selectedAgent });
+      expect(calls).toEqual([selectedAgent]);
+
+      // With no agent ready, it still refuses to run the text generator.
       const failure = yield* Effect.flip((yield* serviceWith([])).generateReviewGuide(input));
-      expect(failure.detail).toMatch(
-        /^Review guides need a coding agent that can read the checkout/,
-      );
+      expect(failure.detail).toContain("cannot run this request");
+      expect(calls).toEqual([selectedAgent]);
     }),
 );

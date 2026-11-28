@@ -193,6 +193,11 @@ it.layer(layerTest)("CodexDriver", (it) => {
           environment: [{ name: "OPENAI_API_KEY", value: "ambient-key", sensitive: true }],
           config: { ...CodexDriver.defaultConfig(), setupMode: "managed", homePath: sharedHome },
         }).pipe(
+          Effect.provideService(ServerConfig.ServerConfig, {
+            ...serverConfig,
+            mode: "desktop",
+            desktopBootstrapToken: "fixture-desktop-bootstrap",
+          }),
           Effect.provideService(
             CodexAdapterV2.CodexAppServerClientFactory,
             CodexAdapterV2.CodexAppServerClientFactory.of({

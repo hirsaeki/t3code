@@ -640,7 +640,7 @@ it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
     ) {
       const directory = path.join(versionsDir, version);
       yield* fs.makeDirectory(directory, { recursive: true });
-      yield* fs.writeFileString(path.join(directory, "t3-fork"), "");
+      yield* fs.writeFileString(path.join(directory, "t3"), "");
       if (completed === "never") return;
       const sentinel = path.join(directory, ".install-complete");
       yield* fs.writeFileString(sentinel, `${version}\n`);
@@ -800,7 +800,7 @@ it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
       if (recorded) {
         yield* fs.writeFileString(
           path.join(baseDir, "runtime", "launchers"),
-          `${path.join(ownDir, "t3-fork")}\n`,
+          `${path.join(ownDir, "t3")}\n`,
         );
       }
 
@@ -827,9 +827,12 @@ it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
 
   it.effect.each([
     { name: "a launcher inside the versions directory", via: "bin" as const },
-    { name: "a PATH directory linked to its version directory", via: "linked dir" as const },
     {
-      name: "a PATH directory in the versions directory linked to its version directory",
+      name: "a fork launcher in a PATH directory linked to its version directory",
+      via: "linked dir" as const,
+    },
+    {
+      name: "a fork launcher in a PATH directory inside versions linked to its version directory",
       via: "linked versions dir" as const,
     },
   ])("keeps a runtime $name names", ({ via }) =>
@@ -848,6 +851,10 @@ it.layer(NodeServices.layer)("prunePinnedRuntimes", (it) => {
           `${path.join(binDir, "t3-fork")}\n`,
         );
       } else {
+        yield* fs.symlink(
+          path.join(versionsDir, "1.0.0", "t3"),
+          path.join(versionsDir, "1.0.0", "t3-fork"),
+        );
         const linkedDir = path.join(via === "linked dir" ? baseDir : versionsDir, "current");
         yield* fs.symlink(path.join(versionsDir, "1.0.0"), linkedDir);
         pathDirs = `${linkedDir}:${pathDirs}`;
