@@ -900,32 +900,36 @@ function findPackageOverride(
   );
 }
 
-const REVIEWED_STANDARD_LICENSES = new Set([
-  "0BSD",
-  "Apache-2.0",
-  "BSD-2-Clause",
-  "BSD-3-Clause",
-  "BSD-4-Clause",
-  "BlueOak-1.0.0",
-  "CC0-1.0",
-  "CC-BY-4.0",
-  "ISC",
-  "MIT",
-  "MIT-0",
-  "MPL-2.0",
-  "OFL-1.1",
-  "Python-2.0",
-  "Unlicense",
-  "Unicode-3.0",
-  "Zlib",
-]);
+const REVIEWED_STANDARD_LICENSES = new Set(
+  [
+    "0BSD",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSD-4-Clause",
+    "BlueOak-1.0.0",
+    "CC0-1.0",
+    "CC-BY-4.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "OFL-1.1",
+    "Python-2.0",
+    "Unlicense",
+    "Unicode-3.0",
+    "Zlib",
+  ].map((license) => license.toLowerCase()),
+);
 
 function hasStandardLicenseExpression(license: string): boolean {
   const tokens = license.replace(/[()]/g, " ").trim().split(/\s+/);
   return (
     tokens.length > 0 &&
     tokens.every((token, index) =>
-      index % 2 === 0 ? REVIEWED_STANDARD_LICENSES.has(token) : token === "AND" || token === "OR",
+      index % 2 === 0
+        ? REVIEWED_STANDARD_LICENSES.has(token.toLowerCase())
+        : token === "AND" || token === "OR",
     ) &&
     tokens.length % 2 === 1
   );

@@ -73,6 +73,32 @@ version must be reviewed before a build can pass. An existing notice file alone 
 All package license texts remain unchanged. This records the maintainers' implementation decision
 from the cited primary guidance, not a legal guarantee covering every downstream use.
 
+### License identifiers and selected alternatives
+
+The gate compares SPDX license identifiers without regard to case, as required by
+[SPDX's case-sensitivity rules](https://spdx.github.io/spdx-spec/v2.3.1/SPDX-license-expressions/#d2-case-sensitivity).
+It preserves the declared text in the inventory. Legacy labels are reviewed per package and version:
+`@nornagon/put` 0.0.8's `MIT/X11` label is recorded as MIT, and `pause-stream` 0.0.11 retains its
+MIT-or-Apache-2.0 choice. JSZip 3.10.1 is distributed under the MIT alternative expressly offered by
+[its versioned license](https://github.com/Stuk/jszip/blob/v3.10.1/LICENSE.markdown).
+These records do not approve unrelated licenses or later package versions; the complete installed
+copyright and license files are retained.
+
+### HEIC decoder source and replacement
+
+The web client bundles `heic-to/csp` 1.5.2, whose source identifies libheif 1.22.2 and libde265 1.0.16.
+The package's original LGPL notice stays in its inventory entry. A supplemental inventory entry
+ships the upstream libraries' complete COPYING files, including the GPL and LGPL, and
+[source access and recombination instructions](../third-party-licenses/heic-to-source.NOTICE).
+The CSP build is asm.js; the fork bundles it without editing the library sources.
+
+Release maintainers must publish the application source for the exact artifact tag, verify that
+the linked library sources remain downloadable, and provide an equivalent mirror if necessary.
+[GPLv3 section 6(d) and the GNU FAQ](https://www.gnu.org/licenses/gpl-faq.html#SourceAndBinaryOnDifferentSites)
+permit source on another server while keeping availability the distributor's responsibility.
+Recipients can rebuild the codec and application together from the supplied source/build scripts.
+The native codec rebuild has not been independently reproduced in this development environment.
+
 ## Artwork ledger
 
 | Asset                                                                                                                                     | Source and rights decision                                                                                                              | Shipped behavior                                                                                                  |

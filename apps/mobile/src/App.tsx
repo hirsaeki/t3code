@@ -142,7 +142,7 @@ const appLinking = {
     Linking.createURL("/"),
     "t3-fork://",
     "t3-fork-dev://",
-    "t3code-preview://",
+    "t3-fork-preview://",
     DEFAULT_HOSTED_APP_URL,
   ],
   config: { initialRouteName: "Home" },

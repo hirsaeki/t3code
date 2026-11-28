@@ -566,37 +566,125 @@ describe("third-party license generation", () => {
 });
 
 describe("distribution license coverage", () => {
-  it("requires an exact-version redistribution review even when custom terms are present", async () => {
-    const fixture = await createFixture();
-    const dependencyManifest = NodePath.join(fixture.dependencyRoot, "package.json");
-    const dependency = {
-      name: "demo-dependency",
-      version: "1.2.3",
-      license: "SEE LICENSE IN LICENSE",
-    };
-    await writeJson(dependencyManifest, dependency);
-    const generate = () =>
-      generateThirdPartyLicenseManifest({
+  it.each(["apache-2.0", "MIT OR apache-2.0"])(
+    "accepts SPDX identifier case while preserving the declared %s expression",
+    async (license) => {
+      const fixture = await createFixture();
+      await writeJson(NodePath.join(fixture.dependencyRoot, "package.json"), {
+        name: "demo-dependency",
+        version: "1.2.3",
+        license,
+      });
+      const manifest = await generateThirdPartyLicenseManifest({
         configFile: fixture.configFile,
         packageManifests: [{ bundle: "cli", path: fixture.appManifest }],
       });
-    await expect(generate()).rejects.toThrow(/exact-version redistributionReview/);
-    await writeJson(fixture.configFile, {
-      packageOverrides: [
-        {
-          name: "demo-dependency",
-          version: "1.2.3",
-          redistributionReview: {
-            sourceUrl: "https://example.com/integrations",
-            rationale: "This version is permitted in an unmodified integrated product.",
+      expect(manifest.entries[0]).toMatchObject({
+        license,
+        noticeText: "Demo MIT license text",
+      });
+    },
+  );
+
+  it.each(["MIT or Apache-2.0", "MIT OR LicenseRef-Unknown", "MIT/X11", "MIT OR Apache2"])(
+    "still requires a package review for %s",
+    async (license) => {
+      const fixture = await createFixture();
+      await writeJson(NodePath.join(fixture.dependencyRoot, "package.json"), {
+        name: "demo-dependency",
+        version: "1.2.3",
+        license,
+      });
+      await expect(
+        generateThirdPartyLicenseManifest({
+          configFile: fixture.configFile,
+          packageManifests: [{ bundle: "cli", path: fixture.appManifest }],
+        }),
+      ).rejects.toThrow(/exact-version redistributionReview/);
+    },
+  );
+
+  it.each(["SEE LICENSE IN LICENSE", "(MIT OR GPL-3.0-or-later)"])(
+    "requires an exact-version review for %s and retains the original notice",
+    async (license) => {
+      const fixture = await createFixture();
+      const dependencyManifest = NodePath.join(fixture.dependencyRoot, "package.json");
+      const dependency = {
+        name: "demo-dependency",
+        version: "1.2.3",
+        license,
+      };
+      await writeJson(dependencyManifest, dependency);
+      const generate = () =>
+        generateThirdPartyLicenseManifest({
+          configFile: fixture.configFile,
+          packageManifests: [{ bundle: "cli", path: fixture.appManifest }],
+        });
+      await expect(generate()).rejects.toThrow(/exact-version redistributionReview/);
+      const selectedLicense = license === "(MIT OR GPL-3.0-or-later)" ? "MIT" : license;
+      await writeJson(fixture.configFile, {
+        packageOverrides: [
+          {
+            name: "demo-dependency",
+            version: "1.2.3",
+            license: selectedLicense,
+            redistributionReview: {
+              sourceUrl: "https://example.com/integrations",
+              rationale: "This version is permitted in an unmodified integrated product.",
+            },
           },
-        },
-      ],
-    });
-    expect((await generate()).entries[0]?.noticeText).toBe("Demo MIT license text");
-    await writeJson(dependencyManifest, { ...dependency, version: "1.2.4" });
-    await expect(generate()).rejects.toThrow(/demo-dependency@1.2.4.*exact-version/);
-  });
+        ],
+      });
+      expect((await generate()).entries[0]).toMatchObject({
+        license: selectedLicense,
+        noticeText: "Demo MIT license text",
+      });
+      await writeJson(dependencyManifest, { ...dependency, version: "1.2.4" });
+      await expect(generate()).rejects.toThrow(/demo-dependency@1.2.4.*exact-version/);
+    },
+  );
+
+  it.each(["web", "cli"])(
+    "ships the original HEIC notice and source/recombination information in the %s inventory",
+    async (bundle) => {
+      const fixture = await createFixture();
+      const heicRoot = NodePath.join(fixture.root, "node_modules", "heic-to");
+      await NodeFSP.rename(fixture.dependencyRoot, heicRoot);
+      await writeJson(fixture.appManifest, {
+        name: "fixture-app",
+        dependencies: { "heic-to": "1.5.2" },
+      });
+      await writeJson(NodePath.join(heicRoot, "package.json"), {
+        name: "heic-to",
+        version: "1.5.2",
+        license: "LGPL-3.0",
+      });
+      await NodeFSP.writeFile(
+        NodePath.join(heicRoot, "LICENSE"),
+        "Original HEIC package license text\n",
+        "utf8",
+      );
+      await writeStagedThirdPartyLicenses({
+        configFile: NodePath.join(REPOSITORY_ROOT, "third-party-licenses.config.json"),
+        stageDirectory: fixture.root,
+        bundle,
+      });
+      const shipped = JSON.parse(
+        await NodeFSP.readFile(NodePath.join(fixture.root, "third-party-licenses.json"), "utf8"),
+      ) as { entries: Array<{ name: string; license: string; noticeText: string }> };
+      expect(shipped.entries.find((entry) => entry.name === "heic-to")).toMatchObject({
+        license: "LGPL-3.0-or-later",
+        noticeText: "Original HEIC package license text",
+      });
+      const supplemental = shipped.entries.find(
+        (entry) => entry.name === "HEIC decoder source and recombination information",
+      )?.noticeText;
+      expect(supplemental).toContain("GNU GENERAL PUBLIC LICENSE");
+      expect(supplemental).toContain("GNU LESSER GENERAL PUBLIC LICENSE");
+      expect(supplemental).toContain("https://github.com/hoppergee/heic-to/tree/v1.5.2");
+      expect(supplemental).toContain("Recombine the application with a modified decoder");
+    },
+  );
 
   it("records the actually staged version and rejects missing required runtime dependencies", async () => {
     const fixture = await createFixture();

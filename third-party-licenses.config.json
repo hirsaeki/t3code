@@ -7,6 +7,19 @@
       "noticeFile": "LICENSE"
     },
     {
+      "name": "HEIC decoder source and recombination information",
+      "version": "heic-to 1.5.2 / libheif 1.22.2 / libde265 1.0.16",
+      "bundles": ["web"],
+      "includeInBundles": ["web", "desktop", "desktop-server", "cli"],
+      "license": "LGPL-3.0-or-later",
+      "sourceUrl": "https://github.com/hoppergee/heic-to/tree/v1.5.2",
+      "noticeFiles": [
+        "third-party-licenses/heic-to-source.NOTICE",
+        "third-party-licenses/libheif-1.22.2.COPYING",
+        "third-party-licenses/libde265-1.0.16.COPYING"
+      ]
+    },
+    {
       "name": "Agent Client Protocol generated schemas",
       "license": "Apache-2.0",
       "version": "schema-v1.21.0 / schema-v2.0.0-alpha.3",
@@ -294,6 +307,44 @@
     }
   ],
   "packageOverrides": [
+    {
+      "name": "heic-to",
+      "version": "1.5.2",
+      "license": "LGPL-3.0-or-later",
+      "sourceUrl": "https://github.com/hoppergee/heic-to/tree/v1.5.2",
+      "redistributionReview": {
+        "sourceUrl": "https://github.com/hoppergee/heic-to/blob/v1.5.2/LICENSE",
+        "rationale": "Reviewed 2026-11-28 for the heic-to/csp JavaScript build with libheif 1.22.2 and libde265 1.0.16. The published LICENSE allows LGPLv3 or later. Preserve the installed package LICENSE; the supplemental HEIC notice ships the libraries' original COPYING files (including the GPL and LGPL), corresponding source/build links, and application recombination instructions. The fork bundles these sources without editing the library sources. Distributors must maintain the documented corresponding source access for their actual release."
+      }
+    },
+    {
+      "name": "jszip",
+      "version": "3.10.1",
+      "license": "MIT",
+      "sourceUrl": "https://github.com/Stuk/jszip/tree/v3.10.1",
+      "redistributionReview": {
+        "sourceUrl": "https://github.com/Stuk/jszip/blob/v3.10.1/LICENSE.markdown",
+        "rationale": "Select the MIT alternative explicitly offered by this version's dual MIT-or-GPLv3 LICENSE. The installed package's full copyright and license text remains unchanged, including the alternative terms. This selection does not approve unrelated GPL dependencies."
+      }
+    },
+    {
+      "name": "@nornagon/put",
+      "version": "0.0.8",
+      "license": "MIT",
+      "redistributionReview": {
+        "sourceUrl": "https://github.com/nornagon/node-put/blob/0f6622f753d64373be7bb832ef36bcd340412efd/LICENSE",
+        "rationale": "The upstream node-put LICENSE calls its standard MIT grant MIT/X11. Normalize this package/version's legacy label to MIT while retaining its installed copyright and complete license text; no general MIT/X11 alias is added to the gate."
+      }
+    },
+    {
+      "name": "pause-stream",
+      "version": "0.0.11",
+      "license": "MIT OR Apache-2.0",
+      "redistributionReview": {
+        "sourceUrl": "https://github.com/dominictarr/pause-stream/blob/ef9e0d1f4bcb0a0a2811927fb9cbdee60bf4209c/LICENSE",
+        "rationale": "This version's upstream LICENSE contains both MIT and Apache 2.0 terms, and its package manifest records an OR choice. Normalize the legacy Apache2 identifier while preserving that choice and the installed full license text."
+      }
+    },
     {
       "name": "@cursor/sdk",
       "version": "1.5.0",

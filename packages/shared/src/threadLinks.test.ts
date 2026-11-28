@@ -274,11 +274,15 @@ describe("hosted thread links", () => {
       ].join("\n"),
     );
     expect(
-      relabelThreadLinks("https://connect.t3-fork.invalid/threads/there/t1", local, () => undefined),
+      relabelThreadLinks(
+        "https://connect.t3-fork.invalid/threads/there/t1",
+        local,
+        () => undefined,
+      ),
     ).toBe("Thread on another machine");
-    expect(threadLinkRefs("Open https://connect.t3-fork.invalid/threads/there/t%3A1", local)).toEqual([
-      ref("there", "t:1"),
-    ]);
+    expect(
+      threadLinkRefs("Open https://connect.t3-fork.invalid/threads/there/t%3A1", local),
+    ).toEqual([ref("there", "t:1")]);
   });
 
   it("leaves a hosted link that is part of another link as written", () => {
