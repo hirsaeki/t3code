@@ -96,7 +96,10 @@ for (const status of [429, 503]) {
       },
     });
     NodeVM.runInContext(`${jsFunctions}\nglobalThis.run = get;`, context);
-    await NodeAssert.rejects(context.run("https://fixture.invalid/release"), /Retry no earlier than/);
+    await NodeAssert.rejects(
+      context.run("https://fixture.invalid/release"),
+      /Retry no earlier than/,
+    );
     NodeAssert.equal(calls, 1);
     NodeAssert.equal(cancelled, 1);
   }
