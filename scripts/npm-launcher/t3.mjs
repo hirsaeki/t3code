@@ -30,7 +30,11 @@ function retryDelayMs(header, attempt, now = Date.now()) {
   const value = (header ?? "").trim();
   let delay = NaN;
   if (/^\d+$/.test(value)) delay = Number(value) * 1_000;
-  else if (/^(?:[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT|[A-Za-z]+, \d{2}-[A-Za-z]{3}-\d{2} \d{2}:\d{2}:\d{2} GMT|[A-Za-z]{3} [A-Za-z]{3} [ \d]\d \d{2}:\d{2}:\d{2} \d{4})$/.test(value)) {
+  else if (
+    /^(?:[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT|[A-Za-z]+, \d{2}-[A-Za-z]{3}-\d{2} \d{2}:\d{2}:\d{2} GMT|[A-Za-z]{3} [A-Za-z]{3} [ \d]\d \d{2}:\d{2}:\d{2} \d{4})$/.test(
+      value,
+    )
+  ) {
     const until = Date.parse(value);
     if (Number.isFinite(until)) delay = Math.max(0, until - now);
   }
@@ -38,7 +42,9 @@ function retryDelayMs(header, attempt, now = Date.now()) {
   if (delay > MAX_RETRY_WAIT_MS) {
     const until = new Date(now + delay);
     const next = Number.isFinite(until.getTime()) ? until.toISOString() : `in ${value} seconds`;
-    throw new Error(`Server requested Retry-After beyond the 30 second wait limit. Retry no earlier than ${next}.`);
+    throw new Error(
+      `Server requested Retry-After beyond the 30 second wait limit. Retry no earlier than ${next}.`,
+    );
   }
   return delay;
 }

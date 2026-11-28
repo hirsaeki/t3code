@@ -254,18 +254,27 @@ it.effect.each([
 ] as const)("requires known API authentication for guest requests (%j)", (testCase) =>
   Effect.gen(function* () {
     const snapshot = {
-      enabled: true, status: "ready", auth: testCase,
+      enabled: true,
+      status: "ready",
+      auth: testCase,
     };
     const instance = {
       ...instances[0],
-      snapshot: { getSnapshot: Effect.succeed(snapshot), refresh: Effect.succeed(snapshot) } as unknown as ProviderInstance["snapshot"],
+      snapshot: {
+        getSnapshot: Effect.succeed(snapshot),
+        refresh: Effect.succeed(snapshot),
+      } as unknown as ProviderInstance["snapshot"],
     };
     const registry = yield* Effect.service(ProviderAdapterRegistry.ProviderAdapterRegistryV2).pipe(
-      Effect.provide(layerRegistry.pipe(Layer.provide(
-        Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
-          getInstance: () => Effect.succeed(instance),
-        }),
-      ))),
+      Effect.provide(
+        layerRegistry.pipe(
+          Layer.provide(
+            Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
+              getInstance: () => Effect.succeed(instance),
+            }),
+          ),
+        ),
+      ),
     );
     assert.equal(yield* registry.canExecuteGuestRequest!(personalId), testCase.allowed);
   }),
@@ -275,7 +284,11 @@ it.effect("rechecks guest API auth after a queued request and refuses changing c
   Effect.gen(function* () {
     let changing = false;
     let refreshes = 0;
-    const snapshot = { enabled: true, status: "ready", auth: { status: "authenticated", type: "apiKey" } };
+    const snapshot = {
+      enabled: true,
+      status: "ready",
+      auth: { status: "authenticated", type: "apiKey" },
+    };
     const instance = {
       ...instances[0],
       auth: { isChangingCredentials: Effect.sync(() => changing) } as ProviderAuthController,
@@ -288,11 +301,15 @@ it.effect("rechecks guest API auth after a queued request and refuses changing c
       } as unknown as ProviderInstance["snapshot"],
     };
     const registry = yield* Effect.service(ProviderAdapterRegistry.ProviderAdapterRegistryV2).pipe(
-      Effect.provide(layerRegistry.pipe(Layer.provide(
-        Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
-          getInstance: () => Effect.succeed(instance),
-        }),
-      ))),
+      Effect.provide(
+        layerRegistry.pipe(
+          Layer.provide(
+            Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
+              getInstance: () => Effect.succeed(instance),
+            }),
+          ),
+        ),
+      ),
     );
     assert.isTrue(yield* registry.canExecuteGuestRequest!(personalId));
     assert.equal(refreshes, 0);

@@ -160,26 +160,28 @@ export const layerFromProviderInstanceRegistry: Layer.Layer<
           Effect.map((available) => available.map((instance) => instance.instanceId)),
         );
       }),
-      canExecuteGuestRequest: Effect.fn("ProviderAdapterRegistry.canExecuteGuestRequest")(function* (
-        instanceId,
-        options,
-      ) {
-        const instance = yield* instances.getInstance(instanceId);
-        if (!instance?.enabled) return false;
-        if (instance.auth?.isChangingCredentials && (yield* instance.auth.isChangingCredentials)) {
-          return false;
-        }
-        const snapshot = yield* (options?.fresh
-          ? instance.snapshot.refresh
-          : instance.snapshot.getSnapshot);
-        return (
-          snapshot.enabled &&
-          snapshot.status !== "error" &&
-          snapshot.auth.status === "authenticated" &&
-          snapshot.auth.subscriptionSharing !== true &&
-          /^api[-_]?key$/i.test(snapshot.auth.type ?? "")
-        );
-      }),
+      canExecuteGuestRequest: Effect.fn("ProviderAdapterRegistry.canExecuteGuestRequest")(
+        function* (instanceId, options) {
+          const instance = yield* instances.getInstance(instanceId);
+          if (!instance?.enabled) return false;
+          if (
+            instance.auth?.isChangingCredentials &&
+            (yield* instance.auth.isChangingCredentials)
+          ) {
+            return false;
+          }
+          const snapshot = yield* options?.fresh
+            ? instance.snapshot.refresh
+            : instance.snapshot.getSnapshot;
+          return (
+            snapshot.enabled &&
+            snapshot.status !== "error" &&
+            snapshot.auth.status === "authenticated" &&
+            snapshot.auth.subscriptionSharing !== true &&
+            /^api[-_]?key$/i.test(snapshot.auth.type ?? "")
+          );
+        },
+      ),
       getMetadata: Effect.fn("ProviderAdapterRegistry.getMetadata")(function* (instanceId) {
         const instance = yield* instances.getInstance(instanceId);
         if (instance === undefined) {

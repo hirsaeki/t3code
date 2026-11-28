@@ -49,4 +49,10 @@ jobs:
           vp run i18n:check
       - name: Typecheck
         if: ${{ !cancelled() }}
-        run: vp run -r --cache --concurrency-limit 4 typecheck
+        run: |
+          status=0
+          vp run -r --cache --concurrency-limit 4 -v typecheck || status=$?
+          if [ "$status" -ne 0 ]; then
+            vp run --last-details
+          fi
+          exit "$status"

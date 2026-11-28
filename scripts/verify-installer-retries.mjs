@@ -1,122 +1,221 @@
 // Deterministic checks against the shipped functions, without downloading a release
 // or waiting in real time. Node's built-ins also run in the Windows CI lane.
-import assert from "node:assert/strict";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { spawnSync } from "node:child_process";
-import vm from "node:vm";
+import * as NodeAssert from "node:assert/strict";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+import * as NodeChildProcess from "node:child_process";
+import * as NodeVM from "node:vm";
 
+// oxlint-disable-next-line t3code/no-global-process-runtime -- This dependency-free installer check runs before an Effect runtime is available in Windows CI.
+const platform = process.platform;
 const now = Date.parse("2026-11-28T00:00:00Z");
 const future = new Date(now + 12_000).toUTCString();
 const later = new Date(now + 120_000).toUTCString();
-const launcher = fs.readFileSync(new URL("./npm-launcher/t3.mjs", import.meta.url), "utf8");
-const jsFunctions = launcher.slice(launcher.indexOf("const isTransient ="), launcher.indexOf("async function download("));
+const launcher = NodeFS.readFileSync(new URL("./npm-launcher/t3.mjs", import.meta.url), "utf8");
+const jsFunctions = launcher.slice(
+  launcher.indexOf("const isTransient ="),
+  launcher.indexOf("async function download("),
+);
 for (const status of [429, 503]) {
-  for (const [header, expected] of [["8", 8_000], [" \t8", 8_000], ["8\t ", 8_000], [future, 12_000], [` \t${future}\t `, 12_000], ["0", 0], ["bad", 500], [undefined, 500]]) {
+  for (const [header, expected] of [
+    ["8", 8_000],
+    [" \t8", 8_000],
+    ["8\t ", 8_000],
+    [future, 12_000],
+    [` \t${future}\t `, 12_000],
+    ["0", 0],
+    ["bad", 500],
+    [undefined, 500],
+  ]) {
     const waits = [];
     let calls = 0;
     let cancelled = 0;
-    const context = vm.createContext({
+    const context = NodeVM.createContext({
       version: "fixture",
-      Date: class extends Date { static now() { return now; } },
+      Date: class extends Date {
+        static now() {
+          return now;
+        }
+      },
       fetch: async () => {
         calls++;
-        return { status: calls === 1 ? status : 200, ok: calls !== 1, headers: { get: () => header }, body: { cancel: async () => { cancelled++; } } };
+        return {
+          status: calls === 1 ? status : 200,
+          ok: calls !== 1,
+          headers: { get: () => header },
+          body: {
+            cancel: async () => {
+              cancelled++;
+            },
+          },
+        };
       },
-      setTimeout: (resolve, delay) => { waits.push(delay); resolve(); },
+      setTimeout: (resolve, delay) => {
+        waits.push(delay);
+        resolve();
+      },
     });
-    vm.runInContext(`${jsFunctions}\nglobalThis.run = get;`, context);
+    NodeVM.runInContext(`${jsFunctions}\nglobalThis.run = get;`, context);
     await context.run("https://fixture.invalid/release");
-    assert.equal(calls, 2);
-    assert.equal(cancelled, 1);
-    assert.deepEqual(waits, [expected]);
+    NodeAssert.equal(calls, 2);
+    NodeAssert.equal(cancelled, 1);
+    NodeAssert.deepEqual(waits, [expected]);
   }
-  for (const header of ["31", " \t31\t ", "999999999999999999999999999999", later, ` \t${later}\t `]) {
+  for (const header of [
+    "31",
+    " \t31\t ",
+    "999999999999999999999999999999",
+    later,
+    ` \t${later}\t `,
+  ]) {
     let calls = 0;
     let cancelled = 0;
-    const context = vm.createContext({
+    const context = NodeVM.createContext({
       version: "fixture",
-      Date: class extends Date { static now() { return now; } },
-      fetch: async () => { calls++; return { status, ok: false, headers: { get: () => header }, body: { cancel: async () => { cancelled++; } } }; },
-      setTimeout: () => { throw new Error("must not retry before Retry-After"); },
+      Date: class extends Date {
+        static now() {
+          return now;
+        }
+      },
+      fetch: async () => {
+        calls++;
+        return {
+          status,
+          ok: false,
+          headers: { get: () => header },
+          body: {
+            cancel: async () => {
+              cancelled++;
+            },
+          },
+        };
+      },
+      setTimeout: () => {
+        throw new Error("must not retry before Retry-After");
+      },
     });
-    vm.runInContext(`${jsFunctions}\nglobalThis.run = get;`, context);
-    await assert.rejects(context.run("https://fixture.invalid/release"), /Retry no earlier than/);
-    assert.equal(calls, 1);
-    assert.equal(cancelled, 1);
+    NodeVM.runInContext(`${jsFunctions}\nglobalThis.run = get;`, context);
+    await NodeAssert.rejects(context.run("https://fixture.invalid/release"), /Retry no earlier than/);
+    NodeAssert.equal(calls, 1);
+    NodeAssert.equal(cancelled, 1);
   }
 }
 {
   const waits = [];
   let calls = 0;
-  const context = vm.createContext({
+  const context = NodeVM.createContext({
     version: "fixture",
-    fetch: async () => { calls++; return { status: 503, ok: false, headers: { get: () => "bad" }, body: { cancel: async () => {} } }; },
-    setTimeout: (resolve, delay) => { waits.push(delay); resolve(); },
+    fetch: async () => {
+      calls++;
+      return {
+        status: 503,
+        ok: false,
+        headers: { get: () => "bad" },
+        body: { cancel: async () => {} },
+      };
+    },
+    setTimeout: (resolve, delay) => {
+      waits.push(delay);
+      resolve();
+    },
   });
-  vm.runInContext(`${jsFunctions}\nglobalThis.run = get;`, context);
-  await assert.rejects(context.run("https://fixture.invalid/release"), /HTTP 503/);
-  assert.equal(calls, 4);
-  assert.deepEqual(waits, [500, 1_000, 2_000]);
+  NodeVM.runInContext(`${jsFunctions}\nglobalThis.run = get;`, context);
+  await NodeAssert.rejects(context.run("https://fixture.invalid/release"), /HTTP 503/);
+  NodeAssert.equal(calls, 4);
+  NodeAssert.deepEqual(waits, [500, 1_000, 2_000]);
 }
 
-const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "installer-retry-"));
+const temporary = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "installer-retry-"));
 try {
-  if (process.platform !== "win32") {
-    const source = fs.readFileSync(new URL("./install.sh", import.meta.url), "utf8");
-    const functions = source.slice(source.indexOf("# Read only the final response"), source.indexOf("\nmb() {"));
-    const headerFile = path.join(temporary, "headers");
+  if (platform !== "win32") {
+    const source = NodeFS.readFileSync(new URL("./install.sh", import.meta.url), "utf8");
+    const functions = source.slice(
+      source.indexOf("# Read only the final response"),
+      source.indexOf("\nmb() {"),
+    );
+    const headerFile = NodePath.join(temporary, "headers");
     for (const status of [429, 503]) {
-      for (const [header, expected] of [["8", "8"], [" \t8", "8"], ["8\t ", "8"], [future, "12"], [` \t${future}\t `, "12"], ["bad", "1"], ["", "1"], ["0", "0"]]) {
-        fs.writeFileSync(headerFile, `HTTP/1.1 302 Redirect\r\nRetry-After: 999\r\n\r\nHTTP/1.1 ${status} Retry\r\n${header ? `Retry-After: ${header}\r\n` : ""}\r\n`);
-        const result = spawnSync("sh", ["-s", "--", headerFile], {
+      for (const [header, expected] of [
+        ["8", "8"],
+        [" \t8", "8"],
+        ["8\t ", "8"],
+        [future, "12"],
+        [` \t${future}\t `, "12"],
+        ["bad", "1"],
+        ["", "1"],
+        ["0", "0"],
+      ]) {
+        NodeFS.writeFileSync(
+          headerFile,
+          `HTTP/1.1 302 Redirect\r\nRetry-After: 999\r\n\r\nHTTP/1.1 ${status} Retry\r\n${header ? `Retry-After: ${header}\r\n` : ""}\r\n`,
+        );
+        const result = NodeChildProcess.spawnSync("sh", ["-s", "--", headerFile], {
           encoding: "utf8",
           input: `${functions}\nsleep() { printf '%s' "$1"; }\ndate() { if [ "$*" = '-u +%s' ]; then printf '${now / 1_000}'; else command date "$@"; fi; }\nbackoff ${status} 1 "$1"\n`,
         });
-        assert.equal(result.status, 0, result.stderr);
-        assert.equal(result.stdout, expected);
+        NodeAssert.equal(result.status, 0, result.stderr);
+        NodeAssert.equal(result.stdout, expected);
       }
-      for (const header of ["31", " \t31\t ", "999999999999999999999999999999", later, ` \t${later}\t `]) {
-        fs.writeFileSync(headerFile, `HTTP/1.1 ${status} Retry\r\nRetry-After: ${header}\r\n`);
-        const result = spawnSync("sh", ["-s", "--", headerFile], {
+      for (const header of [
+        "31",
+        " \t31\t ",
+        "999999999999999999999999999999",
+        later,
+        ` \t${later}\t `,
+      ]) {
+        NodeFS.writeFileSync(headerFile, `HTTP/1.1 ${status} Retry\r\nRetry-After: ${header}\r\n`);
+        const result = NodeChildProcess.spawnSync("sh", ["-s", "--", headerFile], {
           encoding: "utf8",
           input: `${functions}\nsleep() { printf 'EARLY RETRY'; }\ndate() { if [ "$*" = '-u +%s' ]; then printf '${now / 1_000}'; else command date "$@"; fi; }\nbackoff ${status} 1 "$1"\n`,
         });
-        assert.equal(result.status, 1);
-        assert.equal(result.stdout, "");
-        assert.match(result.stderr, /retry no earlier than/);
+        NodeAssert.equal(result.status, 1);
+        NodeAssert.equal(result.stdout, "");
+        NodeAssert.match(result.stderr, /retry no earlier than/);
       }
     }
     // Exercise the actual fetch wrapper with either downloader on PATH.
     for (const downloader of ["curl", "wget"]) {
-      const bin = path.join(temporary, downloader);
-      fs.mkdirSync(bin);
+      const bin = NodePath.join(temporary, downloader);
+      NodeFS.mkdirSync(bin);
       for (const tool of ["awk", "sed", "rm"]) {
-        const executable = spawnSync("sh", ["-c", 'command -v "$1"', "sh", tool], { encoding: "utf8" }).stdout.trim();
-        fs.symlinkSync(executable, path.join(bin, tool));
+        const executable = NodeChildProcess.spawnSync("sh", ["-c", 'command -v "$1"', "sh", tool], {
+          encoding: "utf8",
+        }).stdout.trim();
+        NodeFS.symlinkSync(executable, NodePath.join(bin, tool));
       }
-      const fixture = downloader === "curl"
-        ? 'while [ "$#" -gt 0 ]; do case "$1" in -D) shift; headers="$1" ;; esac; shift; done\nprintf "HTTP/1.1 429 Retry\\r\\nRetry-After: 120\\r\\n" > "$headers"\nprintf 429\n'
-        : 'printf "  HTTP/1.1 503 Retry\\r\\n  Retry-After: 120\\r\\n" >&2\nexit 8\n';
-      fs.writeFileSync(path.join(bin, downloader), `#!/bin/sh\nprintf x >> "$RETRY_FIXTURE_CALLS"\n${fixture}`, { mode: 0o755 });
-      const calls = path.join(temporary, `${downloader}-calls`);
-      const result = spawnSync("/bin/sh", ["-s"], {
+      const fixture =
+        downloader === "curl"
+          ? 'while [ "$#" -gt 0 ]; do case "$1" in -D) shift; headers="$1" ;; esac; shift; done\nprintf "HTTP/1.1 429 Retry\\r\\nRetry-After: 120\\r\\n" > "$headers"\nprintf 429\n'
+          : 'printf "  HTTP/1.1 503 Retry\\r\\n  Retry-After: 120\\r\\n" >&2\nexit 8\n';
+      NodeFS.writeFileSync(
+        NodePath.join(bin, downloader),
+        `#!/bin/sh\nprintf x >> "$RETRY_FIXTURE_CALLS"\n${fixture}`,
+        { mode: 0o755 },
+      );
+      const calls = NodePath.join(temporary, `${downloader}-calls`);
+      const result = NodeChildProcess.spawnSync("/bin/sh", ["-s"], {
         encoding: "utf8",
         env: { ...process.env, PATH: bin, RETRY_FIXTURE_CALLS: calls },
         input: `${functions}\nsleep() { printf 'EARLY RETRY'; }\nfetch https://fixture.invalid/release '${temporary}/download'\n`,
       });
-      assert.equal(result.status, 1);
-      assert.equal(fs.readFileSync(calls, "utf8"), "x");
-      assert.equal(result.stdout, "");
-      assert.match(result.stderr, /retry no earlier than/);
+      NodeAssert.equal(result.status, 1);
+      NodeAssert.equal(NodeFS.readFileSync(calls, "utf8"), "x");
+      NodeAssert.equal(result.stdout, "");
+      NodeAssert.match(result.stderr, /retry no earlier than/);
     }
   }
 
-  const powershell = spawnSync("pwsh", ["-NoProfile", "-Command", "$PSVersionTable.PSVersion.Major"], { encoding: "utf8" });
+  const powershell = NodeChildProcess.spawnSync(
+    "pwsh",
+    ["-NoProfile", "-Command", "$PSVersionTable.PSVersion.Major"],
+    { encoding: "utf8" },
+  );
   if (!powershell.error && powershell.status === 0) {
-    const test = path.join(temporary, "retry.ps1");
-    fs.writeFileSync(test, `
+    const test = NodePath.join(temporary, "retry.ps1");
+    NodeFS.writeFileSync(
+      test,
+      `
 $ErrorActionPreference = 'Stop'
 $tokens = $null; $errors = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseFile($env:RETRY_INSTALLER_PATH, [ref]$tokens, [ref]$errors)
@@ -149,15 +248,23 @@ $headers.Add('Retry-After', '8')
 if ((Get-RetryAfter ([pscustomobject]@{ Headers=$headers })) -ne '8') { throw 'WebRequest headers lost' }
 $response.Dispose()
 Write-Output 'PowerShell Retry-After checks passed'
-`);
-    const result = spawnSync("pwsh", ["-NoProfile", "-File", test], { encoding: "utf8", env: { ...process.env, RETRY_INSTALLER_PATH: path.resolve(import.meta.dirname, "install.ps1") } });
-    assert.equal(result.status, 0, result.stdout + result.stderr);
+`,
+    );
+    const result = NodeChildProcess.spawnSync("pwsh", ["-NoProfile", "-File", test], {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        RETRY_INSTALLER_PATH: NodePath.resolve(import.meta.dirname, "install.ps1"),
+      },
+    });
+    NodeAssert.equal(result.status, 0, result.stdout + result.stderr);
     process.stdout.write(result.stdout);
   } else {
-    if (process.platform === "win32") throw new Error("PowerShell is required for Windows installer verification");
+    if (platform === "win32")
+      throw new Error("PowerShell is required for Windows installer verification");
     console.log("PowerShell unavailable; its checks run in Windows CI.");
   }
 } finally {
-  fs.rmSync(temporary, { recursive: true, force: true });
+  NodeFS.rmSync(temporary, { recursive: true, force: true });
 }
 console.log("Installer Retry-After checks passed (no real requests or waits).");

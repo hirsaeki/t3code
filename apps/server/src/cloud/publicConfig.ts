@@ -114,15 +114,14 @@ export const hostedAppUrlConfig = makePublicValueConfig(
   DEFAULT_HOSTED_APP_URL,
 ).pipe(Config.mapEffect(validateHostedAppUrl));
 
-
-
 /** A fork uses an explicitly configured approval service for every release channel. */
 export const agentApprovalAppUrlConfig = hostedAppUrlConfig;
 
 function validateHostedAppUrl(value: string) {
   try {
     const url = new URL(value);
-    if (url.hostname.endsWith(".invalid")) throw new Error("Configure T3CODE_HOSTED_APP_URL for this fork.");
+    if (url.hostname.endsWith(".invalid"))
+      throw new Error("Configure T3CODE_HOSTED_APP_URL for this fork.");
     const isLoopbackHttp =
       url.protocol === "http:" &&
       (url.hostname === "localhost" || url.hostname === "127.0.0.1" || url.hostname === "[::1]");
@@ -140,7 +139,8 @@ function validateHostedAppUrl(value: string) {
       new Config.ConfigError(
         new Schema.SchemaError(
           new SchemaIssue.InvalidValue({
-            message: "Configure T3CODE_HOSTED_APP_URL with this fork's HTTPS origin (or HTTP loopback origin).",
+            message:
+              "Configure T3CODE_HOSTED_APP_URL with this fork's HTTPS origin (or HTTP loopback origin).",
           }),
         ),
       ),

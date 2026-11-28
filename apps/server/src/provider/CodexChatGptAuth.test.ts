@@ -421,7 +421,15 @@ const provision = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(FetchHttpClient.layer, NodeServices.layer, NodePlatformCrypto.layer, Layer.mock(ServerConfig.ServerConfig)({ mode: "desktop", desktopBootstrapToken: "fixture-desktop-bootstrap" })),
+      Layer.mergeAll(
+        FetchHttpClient.layer,
+        NodeServices.layer,
+        NodePlatformCrypto.layer,
+        Layer.mock(ServerConfig.ServerConfig)({
+          mode: "desktop",
+          desktopBootstrapToken: "fixture-desktop-bootstrap",
+        }),
+      ),
     ),
   );
 it.effect(
@@ -1548,63 +1556,87 @@ it.effect(
 );
 
 it.effect("remote handoff fails before OAuth, storage writes, or credential export", () =>
-  provision(Effect.gen(function* () {
-    const h = yield* makeHarness;
-    const before = new Map(h.bytes);
-    for (const profile of [null, { clientId: "oaiapp_test", subject: "fixture", email: "fixture@example.test", idTokenHint: "fixture-hint" }]) {
-      const error = yield* h.handoff(profile).pipe(Stream.runDrain, Effect.flip);
-      assert.include(error.detail, "disabled");
-    }
-    assert.deepEqual(h.bytes, before);
-    assert.deepEqual(h.authorizationRequests, []);
-    assert.deepEqual(h.exchanges, []);
-  })),
+  provision(
+    Effect.gen(function* () {
+      const h = yield* makeHarness;
+      const before = new Map(h.bytes);
+      for (const profile of [
+        null,
+        {
+          clientId: "oaiapp_test",
+          subject: "fixture",
+          email: "fixture@example.test",
+          idTokenHint: "fixture-hint",
+        },
+      ]) {
+        const error = yield* h.handoff(profile).pipe(Stream.runDrain, Effect.flip);
+        assert.include(error.detail, "disabled");
+      }
+      assert.deepEqual(h.bytes, before);
+      assert.deepEqual(h.authorizationRequests, []);
+      assert.deepEqual(h.exchanges, []);
+    }),
+  ),
 );
 
-it.effect("credential imports never write secrets or stop sessions, even for a matching profile", () =>
-  provision(Effect.gen(function* () {
-    const h = yield* makeHarness;
-    yield* h.signIn;
-    yield* h.phase("succeeded");
-    const saved = Option.getOrThrow(yield* h.auth.read);
-    const destination = yield* h.destination;
-    const before = new Map(destination.bytes);
-    let stopped = false;
-    const error = yield* destination.auth.controller.importProfile!(
-      {
-        registration: { clientId: saved.clientId, subject: saved.subject, email: saved.email },
-        credentials: { ...saved, idToken: saved.idToken!, issuer: saved.issuer! },
-      },
-      Effect.sync(() => { stopped = true; }),
-    ).pipe(Effect.flip);
-    assert.include(error.detail, "disabled");
-    assert.isFalse(stopped);
-    assert.deepEqual(destination.bytes, before);
-    assert.isTrue(Option.isNone(yield* destination.auth.read));
-  })),
+it.effect(
+  "credential imports never write secrets or stop sessions, even for a matching profile",
+  () =>
+    provision(
+      Effect.gen(function* () {
+        const h = yield* makeHarness;
+        yield* h.signIn;
+        yield* h.phase("succeeded");
+        const saved = Option.getOrThrow(yield* h.auth.read);
+        const destination = yield* h.destination;
+        const before = new Map(destination.bytes);
+        let stopped = false;
+        const error = yield* destination.auth.controller.importProfile!(
+          {
+            registration: { clientId: saved.clientId, subject: saved.subject, email: saved.email },
+            credentials: { ...saved, idToken: saved.idToken!, issuer: saved.issuer! },
+          },
+          Effect.sync(() => {
+            stopped = true;
+          }),
+        ).pipe(Effect.flip);
+        assert.include(error.detail, "disabled");
+        assert.isFalse(stopped);
+        assert.deepEqual(destination.bytes, before);
+        assert.isTrue(Option.isNone(yield* destination.auth.read));
+      }),
+    ),
 );
 
-it.effect.each(["web", "desktop"] as const)("a standalone %s server cannot authenticate or reuse copied ChatGPT credentials", (mode) =>
-  provision(Effect.gen(function* () {
-    const local = yield* makeHarness;
-    yield* local.signIn;
-    yield* local.phase("succeeded");
-    const before = new Map(local.bytes);
-    const remote = yield* makeHarnessFor(instanceId, local.bytes).pipe(
-      Effect.provide(Layer.mock(ServerConfig.ServerConfig)({ mode, desktopBootstrapToken: undefined })),
-    );
-    yield* remote.auth.controller.start("owner", Effect.void, "chatgpt");
-    const failed = yield* remote.phase("failed");
-    assert.include(failed.message ?? "", "local");
-    const denied = yield* remote.auth.access.pipe(Effect.flip);
-    assert.include(denied.detail, "Remote credential persistence");
-    const exported = yield* remote.auth.controller.reconnectProfile!("chatgpt").pipe(Effect.flip);
-    assert.include(exported.detail, "Remote credential persistence");
-    assert.isTrue(Option.isNone(yield* remote.auth.read));
-    assert.deepEqual(remote.bytes, before);
-    assert.deepEqual(remote.authorizationRequests, []);
-    assert.deepEqual(remote.exchanges, []);
-  })),
+it.effect.each(["web", "desktop"] as const)(
+  "a standalone %s server cannot authenticate or reuse copied ChatGPT credentials",
+  (mode) =>
+    provision(
+      Effect.gen(function* () {
+        const local = yield* makeHarness;
+        yield* local.signIn;
+        yield* local.phase("succeeded");
+        const before = new Map(local.bytes);
+        const remote = yield* makeHarnessFor(instanceId, local.bytes).pipe(
+          Effect.provide(
+            Layer.mock(ServerConfig.ServerConfig)({ mode, desktopBootstrapToken: undefined }),
+          ),
+        );
+        yield* remote.auth.controller.start("owner", Effect.void, "chatgpt");
+        const failed = yield* remote.phase("failed");
+        assert.include(failed.message ?? "", "local");
+        const denied = yield* remote.auth.access.pipe(Effect.flip);
+        assert.include(denied.detail, "Remote credential persistence");
+        const exported = yield* remote.auth.controller.reconnectProfile!("chatgpt").pipe(
+          Effect.flip,
+        );
+        assert.include(exported.detail, "Remote credential persistence");
+        assert.isTrue(Option.isNone(yield* remote.auth.read));
+        assert.deepEqual(remote.bytes, before);
+        assert.deepEqual(remote.authorizationRequests, []);
+        assert.deepEqual(remote.exchanges, []);
+      }),
+    ),
 );
 
 it.effect("telemetry failures do not fail a verified ChatGPT sign-in", () =>
@@ -1761,7 +1793,11 @@ const provideBroker = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.scoped,
     Effect.provide(
       ServerConfig.layerTest(process.cwd(), { prefix: "t3-renewal-test-" }).pipe(
-        Layer.updateService(ServerConfig.ServerConfig, (config) => ({ ...config, mode: "desktop", desktopBootstrapToken: "fixture-desktop-bootstrap" })),
+        Layer.updateService(ServerConfig.ServerConfig, (config) => ({
+          ...config,
+          mode: "desktop",
+          desktopBootstrapToken: "fixture-desktop-bootstrap",
+        })),
         Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer)),
       ),
     ),

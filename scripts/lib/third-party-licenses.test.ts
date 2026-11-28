@@ -503,26 +503,34 @@ describe("third-party license generation", () => {
   });
 });
 
-
 describe("distribution license coverage", () => {
   it("requires an exact-version redistribution review even when custom terms are present", async () => {
     const fixture = await createFixture();
     const dependencyManifest = NodePath.join(fixture.dependencyRoot, "package.json");
-    const dependency = { name: "demo-dependency", version: "1.2.3", license: "SEE LICENSE IN LICENSE" };
-    await writeJson(dependencyManifest, dependency);
-    const generate = () => generateThirdPartyLicenseManifest({
-      configFile: fixture.configFile,
-      packageManifests: [{ bundle: "cli", path: fixture.appManifest }],
-    });
-    await expect(generate()).rejects.toThrow(/exact-version redistributionReview/);
-    await writeJson(fixture.configFile, { packageOverrides: [{
+    const dependency = {
       name: "demo-dependency",
       version: "1.2.3",
-      redistributionReview: {
-        sourceUrl: "https://example.com/integrations",
-        rationale: "This version is permitted in an unmodified integrated product.",
-      },
-    }] });
+      license: "SEE LICENSE IN LICENSE",
+    };
+    await writeJson(dependencyManifest, dependency);
+    const generate = () =>
+      generateThirdPartyLicenseManifest({
+        configFile: fixture.configFile,
+        packageManifests: [{ bundle: "cli", path: fixture.appManifest }],
+      });
+    await expect(generate()).rejects.toThrow(/exact-version redistributionReview/);
+    await writeJson(fixture.configFile, {
+      packageOverrides: [
+        {
+          name: "demo-dependency",
+          version: "1.2.3",
+          redistributionReview: {
+            sourceUrl: "https://example.com/integrations",
+            rationale: "This version is permitted in an unmodified integrated product.",
+          },
+        },
+      ],
+    });
     expect((await generate()).entries[0]?.noticeText).toBe("Demo MIT license text");
     await writeJson(dependencyManifest, { ...dependency, version: "1.2.4" });
     await expect(generate()).rejects.toThrow(/demo-dependency@1.2.4.*exact-version/);
@@ -531,19 +539,35 @@ describe("distribution license coverage", () => {
   it("records the actually staged version and rejects missing required runtime dependencies", async () => {
     const fixture = await createFixture();
     await writeJson(NodePath.join(fixture.dependencyRoot, "package.json"), {
-      name: "demo-dependency", version: "1.2.4", license: "MIT",
+      name: "demo-dependency",
+      version: "1.2.4",
+      license: "MIT",
     });
     await writeStagedThirdPartyLicenses({
-      configFile: fixture.configFile, stageDirectory: fixture.root, bundle: "cli",
+      configFile: fixture.configFile,
+      stageDirectory: fixture.root,
+      bundle: "cli",
     });
-    const shipped = JSON.parse(await NodeFSP.readFile(NodePath.join(fixture.root, "third-party-licenses.json"), "utf8"));
-    expect(shipped.entries).toEqual(expect.arrayContaining([
-      expect.objectContaining({ name: "demo-dependency", version: "1.2.4", noticeText: "Demo MIT license text" }),
-    ]));
+    const shipped = JSON.parse(
+      await NodeFSP.readFile(NodePath.join(fixture.root, "third-party-licenses.json"), "utf8"),
+    );
+    expect(shipped.entries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "demo-dependency",
+          version: "1.2.4",
+          noticeText: "Demo MIT license text",
+        }),
+      ]),
+    );
     await NodeFSP.rm(fixture.dependencyRoot, { force: true, recursive: true });
-    await expect(writeStagedThirdPartyLicenses({
-      configFile: fixture.configFile, stageDirectory: fixture.root, bundle: "cli",
-    })).rejects.toThrow(/demo-dependency/);
+    await expect(
+      writeStagedThirdPartyLicenses({
+        configFile: fixture.configFile,
+        stageDirectory: fixture.root,
+        bundle: "cli",
+      }),
+    ).rejects.toThrow(/demo-dependency/);
   });
 
   it("collects Cargo source notices and refuses native packages without notices", async () => {
@@ -551,16 +575,28 @@ describe("distribution license coverage", () => {
     const input = {
       configFile: fixture.configFile,
       bundle: "resource-monitor",
-      metadata: { packages: [{
-        name: "native-dependency", version: "0.39.3", license: "MIT",
-        source: "registry+https://github.com/rust-lang/crates.io-index",
-        manifest_path: NodePath.join(fixture.dependencyRoot, "Cargo.toml"),
-      }] },
+      metadata: {
+        packages: [
+          {
+            name: "native-dependency",
+            version: "0.39.3",
+            license: "MIT",
+            source: "registry+https://github.com/rust-lang/crates.io-index",
+            manifest_path: NodePath.join(fixture.dependencyRoot, "Cargo.toml"),
+          },
+        ],
+      },
     };
     expect((await generateCargoLicenseManifest(input)).entries).toEqual([
-      expect.objectContaining({ name: "native-dependency", version: "0.39.3", noticeText: "Demo MIT license text" }),
+      expect.objectContaining({
+        name: "native-dependency",
+        version: "0.39.3",
+        noticeText: "Demo MIT license text",
+      }),
     ]);
     await NodeFSP.rm(NodePath.join(fixture.dependencyRoot, "LICENSE"));
-    await expect(generateCargoLicenseManifest(input)).rejects.toThrow(/does not include a license or notice/);
+    await expect(generateCargoLicenseManifest(input)).rejects.toThrow(
+      /does not include a license or notice/,
+    );
   });
 });

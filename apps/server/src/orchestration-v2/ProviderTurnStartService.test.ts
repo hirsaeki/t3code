@@ -3603,65 +3603,103 @@ effectIt.effect("rejects citation expansion before opening a provider session", 
   }),
 );
 
-it.each([
+effectIt.effect.each([
   { approvedFor: undefined, allowed: true },
   { approvedFor: "different-api-account", allowed: true },
   { approvedFor: "codex-personal", allowed: false },
-])("refuses queued guest execution after consent or auth changes (%j)", async ({ approvedFor, allowed }) => {
-  const harness = makeLocalCommandHarness({
-    text: "Message from guest Sam, sent by the owner: review this change",
-    guest: {
-      guestMessageId: GuestMessageId.make("guest-billing-start"), name: "Sam", text: "Review this change",
-      ...(approvedFor === undefined ? {} : { apiBillingProviderInstanceId: ProviderInstanceId.make(approvedFor) }),
-    },
-    guestExecutionAllowed: allowed,
-  });
-  await Effect.runPromise(harness.start);
-  expect(harness.open).not.toHaveBeenCalled();
-  expect(harness.startRootRun).not.toHaveBeenCalled();
-  expect(harness.projection().runs.find((run) => run.id === RunId.make("run-native-account-command"))?.status).toBe("failed");
-  expect(harness.events.some((event) => event.type === "turn-item.updated" && event.payload.type === "error" && event.payload.title === "Guest request cannot use this account")).toBe(true);
-});
+])(
+  "refuses queued guest execution after consent or auth changes (%j)",
+  ({ approvedFor, allowed }) =>
+    Effect.gen(function* () {
+      const harness = makeLocalCommandHarness({
+        text: "Message from guest Sam, sent by the owner: review this change",
+        guest: {
+          guestMessageId: GuestMessageId.make("guest-billing-start"),
+          name: "Sam",
+          text: "Review this change",
+          ...(approvedFor === undefined
+            ? {}
+            : { apiBillingProviderInstanceId: ProviderInstanceId.make(approvedFor) }),
+        },
+        guestExecutionAllowed: allowed,
+      });
+      yield* harness.start;
+      expect(harness.open).not.toHaveBeenCalled();
+      expect(harness.startRootRun).not.toHaveBeenCalled();
+      expect(
+        harness.projection().runs.find((run) => run.id === RunId.make("run-native-account-command"))
+          ?.status,
+      ).toBe("failed");
+      expect(
+        harness.events.some(
+          (event) =>
+            event.type === "turn-item.updated" &&
+            event.payload.type === "error" &&
+            event.payload.title === "Guest request cannot use this account",
+        ),
+      ).toBe(true);
+    }),
+);
 
-it("rechecks the original guest approval for automatic recovery messages", async () => {
-  const harness = makeLocalCommandHarness({ text: "Continue", guestExecutionAllowed: false });
-  const projection = harness.projection();
-  const current = projection.runs[0]!;
-  const originalId = RunId.make("original-guest-run");
-  const originalMessageId = MessageId.make("original-guest-message");
-  harness.setProjection({
-    ...projection,
-    runs: [
-      { ...current, id: originalId, ordinal: 1, status: "failed", userMessageId: originalMessageId },
-      { ...current, restartContinuationOfRunId: originalId },
-    ],
-    messages: [
-      ...projection.messages,
-      {
-        ...projection.messages[0]!, id: originalMessageId, runId: originalId,
-        context: { version: 1, records: [], guest: {
-          guestMessageId: GuestMessageId.make("original-guest"), name: "Sam", text: "Review this change",
-          apiBillingProviderInstanceId: harness.newInstanceId,
-        } },
+effectIt.effect("rechecks the original guest approval for automatic recovery messages", () =>
+  Effect.gen(function* () {
+    const harness = makeLocalCommandHarness({ text: "Continue", guestExecutionAllowed: false });
+    const projection = harness.projection();
+    const current = projection.runs[0]!;
+    const originalId = RunId.make("original-guest-run");
+    const originalMessageId = MessageId.make("original-guest-message");
+    harness.setProjection({
+      ...projection,
+      runs: [
+        {
+          ...current,
+          id: originalId,
+          ordinal: 1,
+          status: "failed",
+          userMessageId: originalMessageId,
+        },
+        { ...current, restartContinuationOfRunId: originalId },
+      ],
+      messages: [
+        ...projection.messages,
+        {
+          ...projection.messages[0]!,
+          id: originalMessageId,
+          runId: originalId,
+          context: {
+            version: 1,
+            records: [],
+            guest: {
+              guestMessageId: GuestMessageId.make("original-guest"),
+              name: "Sam",
+              text: "Review this change",
+              apiBillingProviderInstanceId: harness.newInstanceId,
+            },
+          },
+        },
+      ],
+    });
+    yield* harness.start;
+    expect(harness.open).not.toHaveBeenCalled();
+    expect(harness.startRootRun).not.toHaveBeenCalled();
+    expect(harness.projection().runs.find((run) => run.id === current.id)?.status).toBe("failed");
+  }),
+);
+
+effectIt.effect("starts an explicitly approved guest request on a verified API account", () =>
+  Effect.gen(function* () {
+    const harness = makeLocalCommandHarness({
+      text: "Message from guest Sam, sent by the owner: review this change",
+      guest: {
+        guestMessageId: GuestMessageId.make("approved-guest"),
+        name: "Sam",
+        text: "Review this change",
+        apiBillingProviderInstanceId: ProviderInstanceId.make("codex-personal"),
       },
-    ],
-  });
-  await Effect.runPromise(harness.start);
-  expect(harness.open).not.toHaveBeenCalled();
-  expect(harness.startRootRun).not.toHaveBeenCalled();
-  expect(harness.projection().runs.find((run) => run.id === current.id)?.status).toBe("failed");
-});
-
-it("starts an explicitly approved guest request on a verified API account", async () => {
-  const harness = makeLocalCommandHarness({
-    text: "Message from guest Sam, sent by the owner: review this change",
-    guest: {
-      guestMessageId: GuestMessageId.make("approved-guest"), name: "Sam", text: "Review this change",
-      apiBillingProviderInstanceId: ProviderInstanceId.make("codex-personal"),
-    },
-    guestExecutionAllowed: true,
-    sideChat: { contextRun: "current" },
-  });
-  await Effect.runPromise(harness.start);
-  expect(harness.startTurn).toHaveBeenCalledTimes(1);
-});
+      guestExecutionAllowed: true,
+      sideChat: { contextRun: "current" },
+    });
+    yield* harness.start;
+    expect(harness.startTurn).toHaveBeenCalledTimes(1);
+  }),
+);

@@ -160,7 +160,9 @@ export async function listTranscriptFiles(
 
 function withinRoot(root: string, target: string): boolean {
   const relative = NodePath.relative(root, target);
-  return relative !== ".." && !relative.startsWith(`..${NodePath.sep}`) && !NodePath.isAbsolute(relative);
+  return (
+    relative !== ".." && !relative.startsWith(`..${NodePath.sep}`) && !NodePath.isAbsolute(relative)
+  );
 }
 
 export async function readDirectoryVolumeId(path: string): Promise<string> {
@@ -339,7 +341,7 @@ async function* readChunks(
     return;
   }
   const buffer = Buffer.allocUnsafe(READ_CHUNK_BYTES);
-  for (let position = start; position < size; ) {
+  for (let position = start; position < size;) {
     const { bytesRead } = await handle.read(
       buffer,
       0,

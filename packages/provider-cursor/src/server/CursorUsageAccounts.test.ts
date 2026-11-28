@@ -27,26 +27,38 @@ it.effect("purges only retired account caches and never reads credentials or pri
     for (const name of names) {
       yield* fs.writeFileString(path.join(host.paths.stateDir, name), "malformed-personal-cache");
     }
-    const context = yield* Layer.build(CursorUsageAccounts.layer.pipe(
-      Layer.provide(Layer.succeed(ProviderHost.ProviderHost, {
-        ...host,
-        credentials: () => Effect.die("must not read credentials"),
-      })),
-      Layer.provide(Layer.succeed(FileSystem.FileSystem, {
-        ...fs,
-        readFileString: () => Effect.die("must not read native credentials or account caches"),
-      })),
-    ));
+    const context = yield* Layer.build(
+      CursorUsageAccounts.layer.pipe(
+        Layer.provide(
+          Layer.succeed(ProviderHost.ProviderHost, {
+            ...host,
+            credentials: () => Effect.die("must not read credentials"),
+          }),
+        ),
+        Layer.provide(
+          Layer.succeed(FileSystem.FileSystem, {
+            ...fs,
+            readFileString: () => Effect.die("must not read native credentials or account caches"),
+          }),
+        ),
+      ),
+    );
     const accounts = Context.get(context, CursorUsageAccounts.CursorUsageAccounts);
-    for (const name of names) assert.isFalse(yield* fs.exists(path.join(host.paths.stateDir, name)));
+    for (const name of names)
+      assert.isFalse(yield* fs.exists(path.join(host.paths.stateDir, name)));
     const input = { windowStartMs: 0, retentionCutoffMs: 0, awaitRefresh: true };
     assert.deepStrictEqual(yield* accounts.scan({ ...input, instances: [] }), []);
     const sources = yield* accounts.scan({
       ...input,
-      instances: [{ instanceId: ProviderInstanceId.make("cursor"), environment: {
-        CURSOR_API_KEY: "synthetic-key",
-        CURSOR_AUTH_TOKEN: "synthetic-native-token",
-      } }],
+      instances: [
+        {
+          instanceId: ProviderInstanceId.make("cursor"),
+          environment: {
+            CURSOR_API_KEY: "synthetic-key",
+            CURSOR_AUTH_TOKEN: "synthetic-native-token",
+          },
+        },
+      ],
     });
     assert.strictEqual(sources.length, 1);
     assert.strictEqual(sources[0]?.status, "missing");
@@ -55,12 +67,17 @@ it.effect("purges only retired account caches and never reads credentials or pri
     yield* fs.writeFileString(path.join(host.paths.stateDir, names[2]!), "legacy-data");
     yield* accounts.invalidate(ProviderInstanceId.make("cursor"));
     yield* accounts.awaitPersisted;
-    assert.deepStrictEqual(yield* fs.readDirectory(host.paths.stateDir), ["native-credentials.json"]);
+    assert.deepStrictEqual(yield* fs.readDirectory(host.paths.stateDir), [
+      "native-credentials.json",
+    ]);
     assert.strictEqual(yield* fs.readFileString(nativeCredentials), "native-secret");
   }).pipe(
     Effect.scoped,
     Effect.provide(TestProviderHost.layer()),
     Effect.provide(NodeServices.layer),
-    Effect.provideService(HttpClient.HttpClient, HttpClient.make(() => Effect.die("must not request private billing"))),
+    Effect.provideService(
+      HttpClient.HttpClient,
+      HttpClient.make(() => Effect.die("must not request private billing")),
+    ),
   ),
 );

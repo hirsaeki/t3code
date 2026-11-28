@@ -611,8 +611,8 @@ export function AddProviderInstanceDialog({
               {wizardStep <= identityStep && driver === "muse" ? (
                 <p className="pt-3 text-xs text-muted-foreground">
                   <T>
-                    Muse inherits native Contributor mode. Review it in Muse's /settings → Model,
-                    or set MUSE_CONTRIBUTOR_MODE=0 in this instance's environment.
+                    Muse inherits native Contributor mode. Review it in Muse's /settings → Model, or
+                    set MUSE_CONTRIBUTOR_MODE=0 in this instance's environment.
                   </T>{" "}
                   <a
                     href="https://dev.meta.ai/docs/muse-code/subscriptions#contributor-mode"
@@ -627,9 +627,9 @@ export function AddProviderInstanceDialog({
                 ["acpRegistry", "pi", "fx", "opencode"].includes(driver) ? (
                 <p className="pt-3 text-xs text-muted-foreground">
                   <T>
-                    This agent and its model providers control authentication, data use, and billing.
-                    Review their source, licenses, and account terms. Listing an integration here
-                    does not approve its downstream services.
+                    This agent and its model providers control authentication, data use, and
+                    billing. Review their source, licenses, and account terms. Listing an
+                    integration here does not approve its downstream services.
                   </T>
                 </p>
               ) : null}

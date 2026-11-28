@@ -315,14 +315,18 @@ const layerTest = ProviderHostLive.layer.pipe(
 );
 
 it.layer(layerTest)("AntigravityDriver", (it) => {
-  it.effect.skipIf(windowsHost)("rejects a secondary Google OAuth instance before starting its CLI", () =>
-    Effect.gen(function* () {
-      const h = yield* makeHarness({ instanceId: ProviderInstanceId.make("antigravity-secondary") });
-      const error = yield* h.refresh().pipe(Effect.flip);
-      expect(error.detail).toContain("default Antigravity instance");
-      expect(h.launches).toEqual([]);
-      expect(h.acquisitions).toEqual([]);
-    }),
+  it.effect.skipIf(windowsHost)(
+    "rejects a secondary Google OAuth instance before starting its CLI",
+    () =>
+      Effect.gen(function* () {
+        const h = yield* makeHarness({
+          instanceId: ProviderInstanceId.make("antigravity-secondary"),
+        });
+        const error = yield* h.refresh().pipe(Effect.flip);
+        expect(error.detail).toContain("default Antigravity instance");
+        expect(h.launches).toEqual([]);
+        expect(h.acquisitions).toEqual([]);
+      }),
   );
 
   it.effect.skipIf(windowsHost)(

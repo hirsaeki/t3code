@@ -816,7 +816,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         },
       });
 
-      assert.deepEqual(next.textGenerationModelSelection, DEFAULT_SERVER_SETTINGS.textGenerationModelSelection);
+      assert.deepEqual(
+        next.textGenerationModelSelection,
+        DEFAULT_SERVER_SETTINGS.textGenerationModelSelection,
+      );
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
@@ -844,12 +847,18 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           options: [{ id: "thinking", value: false }],
         },
       });
-      assert.deepEqual(custom.textGenerationModelSelection, DEFAULT_SERVER_SETTINGS.textGenerationModelSelection);
+      assert.deepEqual(
+        custom.textGenerationModelSelection,
+        DEFAULT_SERVER_SETTINGS.textGenerationModelSelection,
+      );
 
       const builtIn = yield* serverSettings.updateSettings({
         defaultModelSelection: { instanceId: claude, model: "claude-fable-5-1" },
       });
-      assert.deepEqual(builtIn.textGenerationModelSelection, DEFAULT_SERVER_SETTINGS.textGenerationModelSelection);
+      assert.deepEqual(
+        builtIn.textGenerationModelSelection,
+        DEFAULT_SERVER_SETTINGS.textGenerationModelSelection,
+      );
     }).pipe(Effect.provide(layerServerSettings())),
   );
 

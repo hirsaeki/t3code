@@ -6,15 +6,15 @@ remain in [LICENSE](../LICENSE). The source license does not grant rights to ups
 
 ## Identity and updates
 
-| Surface | Fork identity |
-| --- | --- |
-| npm package and installed command | `t3-fork` |
-| Desktop application | `t3-fork (Beta)` / `t3-fork (Nightly)` |
-| Desktop and mobile application ID | `com.hirsaeki.t3fork`, with development / preview suffixes |
-| Application URI | `t3-fork://`, `t3-fork-dev://`, mobile preview `t3-fork-preview://` |
-| Default application state | `~/.t3-fork`; separate Electron profiles `t3-fork-v2` / `t3-fork-dev` |
-| Releases and update source | <https://github.com/hirsaeki/t3code/releases> |
-| Maintainer and issue contact | <https://github.com/hirsaeki/t3code/issues> |
+| Surface                           | Fork identity                                                         |
+| --------------------------------- | --------------------------------------------------------------------- |
+| npm package and installed command | `t3-fork`                                                             |
+| Desktop application               | `t3-fork (Beta)` / `t3-fork (Nightly)`                                |
+| Desktop and mobile application ID | `com.hirsaeki.t3fork`, with development / preview suffixes            |
+| Application URI                   | `t3-fork://`, `t3-fork-dev://`, mobile preview `t3-fork-preview://`   |
+| Default application state         | `~/.t3-fork`; separate Electron profiles `t3-fork-v2` / `t3-fork-dev` |
+| Releases and update source        | <https://github.com/hirsaeki/t3code/releases>                         |
+| Maintainer and issue contact      | <https://github.com/hirsaeki/t3code/issues>                           |
 
 Internal workspace package names, `T3CODE_*` configuration names, wire fields, and the archive's
 `t3` executable retain compatibility. They are not public package or application identities.
@@ -62,9 +62,9 @@ Review date: 2026-11-28. The following decisions are narrowly scoped to this app
 integration. They do not relabel the SDKs as open source, grant standalone resale rights, or
 replace the providers' current contractual conditions.
 
-| Package and reviewed version | Primary evidence and distribution conditions |
-| --- | --- |
-| `@cursor/sdk` and its published platform packages, `1.5.0` | [Cursor TypeScript SDK](https://cursor.com/docs/sdk/typescript#single-file-bundles-and-compiled-executables) documents compiled application embedding and in-product agents. Keep the SDK and its platform assets unmodified, preserve the package terms, and use it as an integration under [Cursor's terms](https://cursor.com/terms-of-service). |
+| Package and reviewed version                                                    | Primary evidence and distribution conditions                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@cursor/sdk` and its published platform packages, `1.5.0`                      | [Cursor TypeScript SDK](https://cursor.com/docs/sdk/typescript#single-file-bundles-and-compiled-executables) documents compiled application embedding and in-product agents. Keep the SDK and its platform assets unmodified, preserve the package terms, and use it as an integration under [Cursor's terms](https://cursor.com/terms-of-service).                                                                                                                                                                     |
 | `@anthropic-ai/claude-agent-sdk` and its published platform packages, `0.3.321` | [Agent SDK](https://code.claude.com/docs/en/agent-sdk/overview) documents customer products. [Claude Code compliance guidance](https://code.claude.com/docs/en/legal-and-compliance#can-customers-offer-claude-code-in-their-products) permits integrated preinstallation under Commercial Terms, requires an unmodified binary and built-in authentication, and requires each user's own credentials/direct billing. Preserve the SDK's license/README; the app normally supplies the separately installed Claude CLI. |
 
 The exact names, versions, source URLs, and rationale are recorded in
@@ -75,12 +75,12 @@ from the cited primary guidance, not a legal guarantee covering every downstream
 
 ## Artwork ledger
 
-| Asset | Source and rights decision | Shipped behavior |
-| --- | --- | --- |
-| Fork app icon and wordmark glyph | Original geometric code in `scripts/lib/fork-brand-assets.ts` and the web/mobile glyph components, under the repository MIT license | PNG/ICO outputs are generated during configuration/build; no upstream icon is selected. |
-| Upstream app icon, wordmark, DMG artwork | Original T3 Code branding; source MIT is not trademark permission | Replaced by the fork glyph, plain product name, and neutral DMG background. |
+| Asset                                                                                                                                     | Source and rights decision                                                                                                              | Shipped behavior                                                                                                  |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Fork app icon and wordmark glyph                                                                                                          | Original geometric code in `scripts/lib/fork-brand-assets.ts` and the web/mobile glyph components, under the repository MIT license     | PNG/ICO outputs are generated during configuration/build; no upstream icon is selected.                           |
+| Upstream app icon, wordmark, DMG artwork                                                                                                  | Original T3 Code branding; source MIT is not trademark permission                                                                       | Replaced by the fork glyph, plain product name, and neutral DMG background.                                       |
 | Built-in provider marks: OpenAI/Codex, Anthropic/Claude, Cursor, Grok, fx, Kiro, Muse, Pi, OpenCode, Antigravity, OpenRouter, Ollama, ACP | Prior provenance is preserved in git history and existing notices; independent trademark-use approval was not established for this fork | Neutral glyphs or plain provider initials replace the artwork; service names remain ordinary identification text. |
-| Remote ACP registry icon URLs | Registry metadata is not evidence of image or trademark permission | The fork renders a neutral fallback and does not fetch these images. |
+| Remote ACP registry icon URLs                                                                                                             | Registry metadata is not evidence of image or trademark permission                                                                      | The fork renders a neutral fallback and does not fetch these images.                                              |
 
 Historical upstream source assets may remain in the repository for history/tooling, but the fork's
 application asset selectors do not package or render those marks. Any new artwork needs an explicit

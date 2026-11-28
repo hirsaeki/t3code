@@ -682,7 +682,9 @@ it.layer(NodeServices.layer)("DesktopLinuxUrlHandler theme icons", (it) => {
 
       yield* registerWithRealFileSystem(run);
 
-      assert.isTrue(yield* fileSystem.exists(path.join(fixture.appsDir, "com.hirsaeki.t3fork.png")));
+      assert.isTrue(
+        yield* fileSystem.exists(path.join(fixture.appsDir, "com.hirsaeki.t3fork.png")),
+      );
       assert.equal(iconCacheRuns(run), 1);
     }),
   );

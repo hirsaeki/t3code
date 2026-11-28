@@ -7,6 +7,7 @@ export const readCursorUsageLimits = Effect.fn("readCursorUsageLimits")(function
   return makeUnavailableUsageLimits({
     checkedAt: DateTime.formatIso(yield* DateTime.now),
     reason: "unsupported",
-    message: "Cursor account usage is unavailable here. Check your native account dashboard at https://cursor.com/dashboard",
+    message:
+      "Cursor account usage is unavailable here. Check your native account dashboard at https://cursor.com/dashboard",
   });
 });

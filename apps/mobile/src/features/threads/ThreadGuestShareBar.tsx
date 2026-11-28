@@ -204,7 +204,9 @@ export function ThreadGuestPendingMessage(props: {
             <Button
               label={gt("Send with API billing")}
               tone="primary"
-              accessibilityLabel={gt("Send message from {guestName} with API billing", { guestName })}
+              accessibilityLabel={gt("Send message from {guestName} with API billing", {
+                guestName,
+              })}
               disabled={busy || instanceId === undefined}
               onPress={() => void resolve("send")}
             />

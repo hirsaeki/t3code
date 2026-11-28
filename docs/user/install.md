@@ -257,13 +257,13 @@ install, the account it will use, and who bills the selected model. ACP agents, 
 fx backends, and OpenCode providers can connect services beyond the agent itself. A provider
 appearing in T3 or the ACP Registry does not mean T3 has approved every downstream integration.
 
-| Integration | Where to review the connection |
-| ----------- | ------------------------------ |
-| [ACP Registry or local command](./providers-acp.md) | Open the agent's **Source** and **Docs**, review its own license and sign-in methods, then confirm the model service's data-use and billing terms. A wrapper and its underlying provider may have different maintainers. |
-| [Pi](./providers-pi.md) | Check Pi's configured provider and installed extensions/packages, including their source and licenses. The selected provider or gateway determines the account, data policy, and charges. |
-| [fx](./providers-fx.md) | Check the selected backend, its login, endpoint, and billing terms in native fx settings. A custom compatible endpoint is operated by its configured owner. |
-| [OpenCode](./providers-opencode.md) | Check its providers, plugins, and server operator. An external server controls its own credentials and model connections. |
-| [Muse Code](./providers-muse.md#native-data-use-settings) | Check native Contributor mode on the environment before your first session. |
+| Integration                                               | Where to review the connection                                                                                                                                                                                           |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [ACP Registry or local command](./providers-acp.md)       | Open the agent's **Source** and **Docs**, review its own license and sign-in methods, then confirm the model service's data-use and billing terms. A wrapper and its underlying provider may have different maintainers. |
+| [Pi](./providers-pi.md)                                   | Check Pi's configured provider and installed extensions/packages, including their source and licenses. The selected provider or gateway determines the account, data policy, and charges.                                |
+| [fx](./providers-fx.md)                                   | Check the selected backend, its login, endpoint, and billing terms in native fx settings. A custom compatible endpoint is operated by its configured owner.                                                              |
+| [OpenCode](./providers-opencode.md)                       | Check its providers, plugins, and server operator. An external server controls its own credentials and model connections.                                                                                                |
+| [Muse Code](./providers-muse.md#native-data-use-settings) | Check native Contributor mode on the environment before your first session.                                                                                                                                              |
 
 T3 applies its project/provider allowlist and registry integrity checks, while native agents
 manage their own downstream connections and accounts. Download integrity confirms that an

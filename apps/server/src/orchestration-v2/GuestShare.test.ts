@@ -36,19 +36,19 @@ const adapter = {
 const layerDatabase = SqlitePersistence.layerMemory;
 const makeLayerTest = (allowed = true) =>
   Layer.mergeAll(
-  layerDatabase,
-  ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
-  EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
-  ProviderReplayHarness.layerWithRegistry(
-    { name: "guest-share" },
-    Layer.succeed(ProviderAdapterRegistry.ProviderAdapterRegistryV2, {
-      get: () => Effect.succeed(adapter),
-      list: () => Effect.succeed([instanceId]),
-      canExecuteGuestRequest: () => Effect.succeed(allowed),
-    }),
-    { databaseLayer: layerDatabase, runEffectWorker: false },
-  ),
-);
+    layerDatabase,
+    ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
+    EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
+    ProviderReplayHarness.layerWithRegistry(
+      { name: "guest-share" },
+      Layer.succeed(ProviderAdapterRegistry.ProviderAdapterRegistryV2, {
+        get: () => Effect.succeed(adapter),
+        list: () => Effect.succeed([instanceId]),
+        canExecuteGuestRequest: () => Effect.succeed(allowed),
+      }),
+      { databaseLayer: layerDatabase, runEffectWorker: false },
+    ),
+  );
 
 const layerTest = makeLayerTest();
 
@@ -264,13 +264,15 @@ it.effect("keeps a queued guest message unchanged when the owner tries to edit i
       (run) => run.status === "queued",
     );
     assert.isDefined(queued);
-    const promotion = yield* Effect.exit(orchestrator.dispatch({
-      type: "queued-message.promote-to-steer",
-      commandId: CommandId.make("guest-steer"),
-      threadId,
-      queuedRunId: queued.id,
-      targetRunId: RunId.make("active-run"),
-    }));
+    const promotion = yield* Effect.exit(
+      orchestrator.dispatch({
+        type: "queued-message.promote-to-steer",
+        commandId: CommandId.make("guest-steer"),
+        threadId,
+        queuedRunId: queued.id,
+        targetRunId: RunId.make("active-run"),
+      }),
+    );
     assert.isTrue(Exit.isFailure(promotion));
     assert.include(JSON.stringify(promotion), "Guest requests must start as separate turns");
 
@@ -424,9 +426,10 @@ it.effect.each([
       attachments: [],
       createdBy: "user",
       creationSource: "web",
-      dispatchMode: mode === "defer_start"
-        ? { type: mode }
-        : { type: mode, targetRunId: RunId.make("active-run") },
+      dispatchMode:
+        mode === "defer_start"
+          ? { type: mode }
+          : { type: mode, targetRunId: RunId.make("active-run") },
     };
     assert.isTrue(Exit.isFailure(yield* Effect.exit(orchestrator.dispatch(command))));
     const projection = yield* projections.getThreadProjection(threadId);
@@ -439,8 +442,13 @@ it.effect("keeps a guest request pending when the provider cannot prove API bill
   Effect.gen(function* () {
     const orchestrator = yield* setupPendingGuestMessage;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
-    assert.isTrue(Exit.isFailure(yield* Effect.exit(sendGuestMessage(orchestrator, "blocked-auth"))));
-    assert.equal((yield* projections.getThread(threadId)).guestShare?.messages[0]?.status, "pending");
+    assert.isTrue(
+      Exit.isFailure(yield* Effect.exit(sendGuestMessage(orchestrator, "blocked-auth"))),
+    );
+    assert.equal(
+      (yield* projections.getThread(threadId)).guestShare?.messages[0]?.status,
+      "pending",
+    );
     assert.lengthOf((yield* projections.getThreadProjection(threadId)).runs, 0);
   }).pipe(Effect.provide(makeLayerTest(false))),
 );

@@ -469,16 +469,26 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("checkGrokProvide
   );
 });
 
-it.effect("leaves Grok account billing to the native dashboard without reading credentials or HTTP", () =>
-  readGrokUsageLimits().pipe(
-    Effect.provideService(FileSystem.FileSystem, FileSystem.makeNoop({
-      readFileString: () => Effect.die("must not read native credentials"),
-    })),
-    Effect.provideService(HttpClient.HttpClient, HttpClient.make(() => Effect.die("must not request private billing"))),
-    Effect.tap((limits) => Effect.sync(() => {
-      expect(limits.windows).toEqual([]);
-      expect(limits.unavailable?.reason).toBe("unsupported");
-      expect(limits.unavailable?.message).toContain("https://grok.com/");
-    })),
-  ),
+it.effect(
+  "leaves Grok account billing to the native dashboard without reading credentials or HTTP",
+  () =>
+    readGrokUsageLimits().pipe(
+      Effect.provideService(
+        FileSystem.FileSystem,
+        FileSystem.makeNoop({
+          readFileString: () => Effect.die("must not read native credentials"),
+        }),
+      ),
+      Effect.provideService(
+        HttpClient.HttpClient,
+        HttpClient.make(() => Effect.die("must not request private billing")),
+      ),
+      Effect.tap((limits) =>
+        Effect.sync(() => {
+          expect(limits.windows).toEqual([]);
+          expect(limits.unavailable?.reason).toBe("unsupported");
+          expect(limits.unavailable?.message).toContain("https://grok.com/");
+        }),
+      ),
+    ),
 );

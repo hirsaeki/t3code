@@ -138,7 +138,11 @@ function resolveProjectOverrides(
     if (
       key === "defaultModelSelection" &&
       value !== null &&
-      !resolveProjectProviderInstanceEnabled(settings, projectId, (value as ModelSelection).instanceId)
+      !resolveProjectProviderInstanceEnabled(
+        settings,
+        projectId,
+        (value as ModelSelection).instanceId,
+      )
     ) {
       continue;
     }

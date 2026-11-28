@@ -1,8 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off - Build configuration needs icon files before Expo/Vite initialize.
-import * as fs from "node:fs";
-import * as path from "node:path";
-import { fileURLToPath } from "node:url";
-import { deflateSync } from "node:zlib";
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+import * as NodeURL from "node:url";
+import * as NodeZlib from "node:zlib";
 import type { Plugin } from "vite-plus";
 import { encodePngIco, WINDOWS_ICON_SIZES } from "./icon-export.ts";
 
@@ -36,7 +36,10 @@ function forkIconPng(size: number, monochrome = false): Buffer {
       const tip = u >= 0.6 && u <= 0.7 && v >= 0.25 && v <= 0.55;
       const mark = stem || branch || tip;
       const offset = y * (1 + size * 4) + 1 + x * 4;
-      pixels.set(mark ? [226, 232, 240, 255] : monochrome ? [0, 0, 0, 0] : [15, 23, 42, 255], offset);
+      pixels.set(
+        mark ? [226, 232, 240, 255] : monochrome ? [0, 0, 0, 0] : [15, 23, 42, 255],
+        offset,
+      );
     }
   }
   const header = Buffer.alloc(13);
@@ -46,30 +49,35 @@ function forkIconPng(size: number, monochrome = false): Buffer {
   header[9] = 6;
   return Buffer.concat([
     Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk("IHDR", header), chunk("IDAT", deflateSync(pixels)), chunk("IEND", Buffer.alloc(0)),
+    chunk("IHDR", header),
+    chunk("IDAT", NodeZlib.deflateSync(pixels)),
+    chunk("IEND", Buffer.alloc(0)),
   ]);
 }
 
 export function ensureForkBrandAssets(checkOnly = false): void {
-  const directory = fileURLToPath(new URL("../../assets/fork/", import.meta.url));
-  if (!checkOnly) fs.mkdirSync(directory, { recursive: true });
+  const directory = NodeURL.fileURLToPath(new URL("../../assets/fork/", import.meta.url));
+  if (!checkOnly) NodeFS.mkdirSync(directory, { recursive: true });
   const write = (name: string, bytes: Buffer) => {
-    const target = path.join(directory, name);
-    if (fs.existsSync(target) && fs.readFileSync(target).equals(bytes)) return;
+    const target = NodePath.join(directory, name);
+    if (NodeFS.existsSync(target) && NodeFS.readFileSync(target).equals(bytes)) return;
     if (checkOnly) throw new Error(`Fork icon is missing or stale: ${name}`);
-    fs.writeFileSync(target, bytes);
+    NodeFS.writeFileSync(target, bytes);
   };
   for (const size of [16, 32, 180, 192, 256, 512, 1024]) {
     write(`icon-${size}.png`, forkIconPng(size));
   }
   write("icon-monochrome.png", forkIconPng(96, true));
-  write("icon.ico", encodePngIco(WINDOWS_ICON_SIZES.map((size) => ({ size, contents: forkIconPng(size) }))));
+  write(
+    "icon.ico",
+    encodePngIco(WINDOWS_ICON_SIZES.map((size) => ({ size, contents: forkIconPng(size) }))),
+  );
 }
 
 /** Override inherited public-directory icons in both development and final web output. */
 export function forkBrandAssetsPlugin(): Plugin {
   ensureForkBrandAssets();
-  const directory = fileURLToPath(new URL("../../assets/fork/", import.meta.url));
+  const directory = NodeURL.fileURLToPath(new URL("../../assets/fork/", import.meta.url));
   const files: Readonly<Record<string, string>> = {
     "favicon.ico": "icon.ico",
     "favicon-16x16.png": "icon-16.png",
@@ -86,13 +94,13 @@ export function forkBrandAssetsPlugin(): Plugin {
         const source = files[name];
         if (!source) return next();
         response.setHeader("Content-Type", name.endsWith(".ico") ? "image/x-icon" : "image/png");
-        response.end(fs.readFileSync(path.join(directory, source)));
+        response.end(NodeFS.readFileSync(NodePath.join(directory, source)));
       });
     },
     writeBundle(options) {
       if (!options.dir) throw new Error("Fork web icons require a build output directory.");
       for (const [name, source] of Object.entries(files)) {
-        fs.copyFileSync(path.join(directory, source), path.join(options.dir, name));
+        NodeFS.copyFileSync(NodePath.join(directory, source), NodePath.join(options.dir, name));
       }
     },
   };

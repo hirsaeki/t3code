@@ -16,10 +16,7 @@ import { createModelSelection } from "@t3tools/shared/model";
 import { deriveEffectiveComposerModelState } from "./composerDraftStore";
 import { getComposerProviderState } from "./components/chat/composerProviderState";
 import { resolveComposerProviderSelection } from "./components/ChatView.logic";
-import {
-  deriveProviderInstanceEntries,
-  providerInstanceEntriesFor,
-} from "./providerInstances";
+import { deriveProviderInstanceEntries, providerInstanceEntriesFor } from "./providerInstances";
 import {
   defaultModelSelectionsAreMixed,
   getAppModelOptionsForInstance,
@@ -1020,7 +1017,9 @@ describe("instance-scoped model selection", () => {
     expect(resolveAppModelSelectionState(settings, [unsupported, supported])).toEqual(
       settings.textGenerationModelSelection,
     );
-    expect(resolveAppModelSelectionState(settings, [unsupported])).toEqual(settings.textGenerationModelSelection);
+    expect(resolveAppModelSelectionState(settings, [unsupported])).toEqual(
+      settings.textGenerationModelSelection,
+    );
   });
 
   it("excludes customized extension models while preserving unknown custom and thread models", () => {

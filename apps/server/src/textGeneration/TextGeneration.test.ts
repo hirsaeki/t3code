@@ -97,7 +97,12 @@ const makeFixture = Effect.fn("TextGeneration.test.makeFixture")(function* (
             helperTextGenerationEnabled: helpersEnabled,
             defaultModelSelection: { instanceId: alternateId, model: "fixture-model" },
             textGenerators: {
-              [apiId]: { kind: "openaiCompatible", enabled: true, baseUrl: "https://api.example.test", apiKey: "" },
+              [apiId]: {
+                kind: "openaiCompatible",
+                enabled: true,
+                baseUrl: "https://api.example.test",
+                apiKey: "",
+              },
             },
             providerInstances: {
               [selectedId]: { driver, enabled: state !== "disabled", config: {} },
@@ -145,11 +150,13 @@ it.effect("an exhausted subscription does not invoke another signed-in account",
 it.effect("does not reroute a disabled helper to another signed-in account", () =>
   Effect.gen(function* () {
     const { service, calls } = yield* makeFixture("disabled");
-    const error = yield* service.generateBranchName({
-      cwd: process.cwd(),
-      message: "Name a branch",
-      modelSelection: { instanceId: selectedId, model: "fixture-model" },
-    }).pipe(Effect.flip);
+    const error = yield* service
+      .generateBranchName({
+        cwd: process.cwd(),
+        message: "Name a branch",
+        modelSelection: { instanceId: selectedId, model: "fixture-model" },
+      })
+      .pipe(Effect.flip);
     assert.include(error.detail, "disabled");
     assert.deepEqual(calls, []);
   }),
@@ -163,11 +170,13 @@ it.effect("a provider policy stops helpers before a stale ready provider or API 
       limits: { providers: { allowedDrivers: [ProviderDriverKind.make("claudeAgent")] } },
     });
     for (const instanceId of [selectedId, alternateId, apiId]) {
-      const error = yield* service.generateBranchName({
-        cwd: process.cwd(),
-        message: "Private branch context",
-        modelSelection: { instanceId, model: "fixture-model" },
-      }).pipe(Effect.flip);
+      const error = yield* service
+        .generateBranchName({
+          cwd: process.cwd(),
+          message: "Private branch context",
+          modelSelection: { instanceId, model: "fixture-model" },
+        })
+        .pipe(Effect.flip);
       assert.include(error.detail, "Example Corp's policy does not allow");
     }
     assert.deepEqual(calls, []);
@@ -190,14 +199,52 @@ it.effect("disabled helpers use a local title and make no model calls for any op
   Effect.gen(function* () {
     assert.equal(DEFAULT_SERVER_SETTINGS.helperTextGenerationEnabled, false);
     const { service, calls } = yield* makeFixture("quota", false);
-    const common = { cwd: process.cwd(), modelSelection: { instanceId: alternateId, model: "fixture-model" } };
-    assert.deepEqual(yield* service.generateThreadTitle({ ...common, message: "USER:\nKeep this local\nPrivate code follows" }), { title: "Keep this local" });
+    const common = {
+      cwd: process.cwd(),
+      modelSelection: { instanceId: alternateId, model: "fixture-model" },
+    };
+    assert.deepEqual(
+      yield* service.generateThreadTitle({
+        ...common,
+        message: "USER:\nKeep this local\nPrivate code follows",
+      }),
+      { title: "Keep this local" },
+    );
     const errors = yield* Effect.all([
       service.generateBranchName({ ...common, message: "private prompt" }).pipe(Effect.flip),
-      service.generateCommitMessage({ ...common, branch: "main", stagedSummary: "private", stagedPatch: "private diff" }).pipe(Effect.flip),
-      service.generatePrContent({ ...common, baseBranch: "main", headBranch: "feature", commitSummary: "private", diffSummary: "private", diffPatch: "private" }).pipe(Effect.flip),
-      service.generateReviewGuide({ ...common, projectCwd: process.cwd(), number: 1, title: "private", description: "private", baseBranch: "main", baseCommit: "fixture", settledReview: "private" }).pipe(Effect.flip),
-      service.generateTranscriptionPostProcessing({ ...common, prompt: "private speech" }).pipe(Effect.flip),
+      service
+        .generateCommitMessage({
+          ...common,
+          branch: "main",
+          stagedSummary: "private",
+          stagedPatch: "private diff",
+        })
+        .pipe(Effect.flip),
+      service
+        .generatePrContent({
+          ...common,
+          baseBranch: "main",
+          headBranch: "feature",
+          commitSummary: "private",
+          diffSummary: "private",
+          diffPatch: "private",
+        })
+        .pipe(Effect.flip),
+      service
+        .generateReviewGuide({
+          ...common,
+          projectCwd: process.cwd(),
+          number: 1,
+          title: "private",
+          description: "private",
+          baseBranch: "main",
+          baseCommit: "fixture",
+          settledReview: "private",
+        })
+        .pipe(Effect.flip),
+      service
+        .generateTranscriptionPostProcessing({ ...common, prompt: "private speech" })
+        .pipe(Effect.flip),
     ]);
     for (const error of errors) assert.include(error.detail, "off");
     assert.deepEqual(calls, []);

@@ -36,11 +36,13 @@ const make = Effect.gen(function* () {
       "usage-cursor-account-cache-v2.json",
     ],
     (name) =>
-      fileSystem.remove(path.join(host.paths.stateDir, name), { force: true }).pipe(
-        Effect.catchCause(() =>
-          Effect.logWarning("A retired Cursor account cache could not be removed."),
+      fileSystem
+        .remove(path.join(host.paths.stateDir, name), { force: true })
+        .pipe(
+          Effect.catchCause(() =>
+            Effect.logWarning("A retired Cursor account cache could not be removed."),
+          ),
         ),
-      ),
     { discard: true },
   );
   yield* purge;

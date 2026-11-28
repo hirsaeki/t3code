@@ -66,7 +66,12 @@ function resolveSourceTreeIconPath(
   ext: keyof DesktopIconPaths,
 ): string | undefined {
   if (environment.isPackaged || ext === "icns") return undefined;
-  return environment.path.join(environment.rootDir, "assets", "fork", ext === "ico" ? "icon.ico" : "icon-1024.png");
+  return environment.path.join(
+    environment.rootDir,
+    "assets",
+    "fork",
+    ext === "ico" ? "icon.ico" : "icon-1024.png",
+  );
 }
 
 const resolveIconPath = Effect.fn("desktop.assets.resolveIconPath")(function* (

@@ -51,7 +51,6 @@ describe("explicit thread fallback selection", () => {
       applyServerSettingsPatch(settings, { fallbackModelSelection: null }).fallbackModelSelection,
     ).toBeNull();
   });
-
 });
 
 describe("serverSettings helpers", () => {
@@ -424,12 +423,8 @@ describe("serverSettings helpers", () => {
     ).toBe(selection);
 
     const off = settings(false);
-    expect(resolveSourceControlWriterModelSelection(off, [], null)).toBe(
-      selection,
-    );
-    expect(resolveSpeechPostProcessingModelSelection(off, [])).toBe(
-      selection,
-    );
+    expect(resolveSourceControlWriterModelSelection(off, [], null)).toBe(selection);
+    expect(resolveSpeechPostProcessingModelSelection(off, [])).toBe(selection);
   });
 
   it("keeps a project-disabled writer pinned instead of selecting another account", () => {

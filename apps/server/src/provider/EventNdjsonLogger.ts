@@ -416,10 +416,7 @@ function redactDiagnosticText(text: string): string {
     )
     .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[REDACTED]")
     .replace(/\b(?:https?|file):\/\/[^\s"']+/gi, "[REDACTED]")
-    .replace(
-      /\b(?:password|token|secret|api[_-]?key)\s*[:=]\s*[^\s,;]+/gi,
-      "[REDACTED]",
-    )
+    .replace(/\b(?:password|token|secret|api[_-]?key)\s*[:=]\s*[^\s,;]+/gi, "[REDACTED]")
     .replace(/\b[A-Za-z]:[\\/][^\s"']+|(?:^|\s)(?:~?\/|\\\\)[^\s"']+/g, "[REDACTED]");
 }
 

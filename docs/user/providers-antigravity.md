@@ -137,11 +137,11 @@ and [ACP authentication](https://antigravity.google/docs/ide/extensions/acp#auth
 After upgrading from a version that forced file storage, sign in explicitly and verify the
 selected account before continuing. Existing profile files are not copied into the keyring.
 
-| Action                    | Effect                                                            |
-| ------------------------- | ----------------------------------------------------------------- |
-| Disable                   | Stops the instance's sessions and keeps its Google sign-in.       |
+| Action                    | Effect                                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Disable                   | Stops the instance's sessions and keeps its Google sign-in.                                                                                |
 | Sign out                  | Stops the instance's sessions and asks the CLI to remove its native Google login; other clients sharing it may also need to sign in again. |
-| Remove downloaded runtime | Removes the shared installation and keeps Google credentials.     |
+| Remove downloaded runtime | Removes the shared installation and keeps Google credentials.                                                                              |
 
 All three keep thread history and workspace files. Sending `/logout` by itself in
 a thread stops that instance's sessions and signs out the native login, which other native

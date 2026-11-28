@@ -7,7 +7,8 @@ const appVariant: unknown = Constants.expoConfig?.extra?.appVariant;
 
 export const crashReportingAvailable =
   Constants.expoConfig?.extra?.observability?.crashReportingEnabled === true &&
-  typeof relayUrl === "string" && relayUrl.trim() !== "";
+  typeof relayUrl === "string" &&
+  relayUrl.trim() !== "";
 
 interface PromiseRejectionTracker {
   readonly enablePromiseRejectionTracker?: (options: {

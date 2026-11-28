@@ -59,7 +59,9 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
         exported.push(message);
       });
       return Effect.gen(function* () {
-        const tempDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-provider-redaction-"));
+        const tempDir = NodeFS.mkdtempSync(
+          NodePath.join(NodeOS.tmpdir(), "t3-provider-redaction-"),
+        );
         const basePath = NodePath.join(tempDir, "events.log");
         try {
           const store = yield* makeEventNdjsonLogStore(basePath, { includeDetails });
@@ -79,10 +81,12 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
             },
             ThreadId.make("redaction"),
           );
-          yield* store.logger("canonical").write(
-            { type: "item.completed", content: "RESPONSE_CANARY", unexpected: 1n },
-            ThreadId.make("redaction"),
-          );
+          yield* store
+            .logger("canonical")
+            .write(
+              { type: "item.completed", content: "RESPONSE_CANARY", unexpected: 1n },
+              ThreadId.make("redaction"),
+            );
           yield* store.close();
           const contents = NodeFS.readFileSync(ownedLogPath(basePath, "redaction"), "utf8");
           const all = contents + JSON.stringify(exported);
@@ -268,7 +272,10 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
         yield* store.close();
 
         assert.equal(NodeFS.existsSync(threadPath), true);
-        assert.include(NodeFS.readFileSync(threadPath, "utf8"), '{"truncated":true,"id":"accepted"}');
+        assert.include(
+          NodeFS.readFileSync(threadPath, "utf8"),
+          '{"truncated":true,"id":"accepted"}',
+        );
       } finally {
         NodeFS.rmSync(tempDir, { recursive: true, force: true });
       }

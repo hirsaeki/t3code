@@ -754,8 +754,10 @@ export const layer: Layer.Layer<
           ? Effect.succeed(true)
           : guest.apiBillingProviderInstanceId !== run.providerInstanceId
             ? Effect.succeed(false)
-            : (providerAdapters.canExecuteGuestRequest?.(run.providerInstanceId, { fresh }) ??
-                Effect.succeed(false)).pipe(Effect.orElseSucceed(() => false));
+            : (
+                providerAdapters.canExecuteGuestRequest?.(run.providerInstanceId, { fresh }) ??
+                Effect.succeed(false)
+              ).pipe(Effect.orElseSucceed(() => false));
       if (!(yield* guestBillingAllowed(true))) {
         yield* settleRunBeforeStart({
           run,

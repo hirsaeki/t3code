@@ -786,12 +786,21 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
           yield* fs.writeFileString(nativePath, nativeFile.includes("linux") ? "\x7fELF" : "MZ");
         }
 
-        yield* fs.writeFileString(path.join(sourceDir, "LICENSE"), "Copyright upstream authors; MIT terms retained.\n");
-        yield* fs.writeFileString(path.join(sourceDir, "third-party-licenses.json"), '{"schemaVersion":1,"entries":[{"name":"staged-runtime","version":"1.2.3"}]}\n');
+        yield* fs.writeFileString(
+          path.join(sourceDir, "LICENSE"),
+          "Copyright upstream authors; MIT terms retained.\n",
+        );
+        yield* fs.writeFileString(
+          path.join(sourceDir, "third-party-licenses.json"),
+          '{"schemaVersion":1,"entries":[{"name":"staged-runtime","version":"1.2.3"}]}\n',
+        );
         const asarPath = path.join(tempDir, "server.asar");
         yield* packWindowsServerAsar({ sourceDir, asarPath, arch: "x64" });
         assert.include(extractFile(asarPath, "LICENSE").toString(), "MIT terms retained");
-        assert.include(extractFile(asarPath, "third-party-licenses.json").toString(), '"version":"1.2.3"');
+        assert.include(
+          extractFile(asarPath, "third-party-licenses.json").toString(),
+          '"version":"1.2.3"',
+        );
         const unpackedRoot = `${asarPath}.unpacked`;
 
         assert.isTrue(

@@ -4439,9 +4439,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       command.guestApiBillingApprovedFor !== instanceId ||
       command.dispatchMode.type === "steer_active" ||
       command.dispatchMode.type === "restart_active" ||
-      !(yield* (providerAdapters.canExecuteGuestRequest?.(instanceId) ?? Effect.succeed(false)).pipe(
-        Effect.orElseSucceed(() => false),
-      ))
+      !(yield* (
+        providerAdapters.canExecuteGuestRequest?.(instanceId) ?? Effect.succeed(false)
+      ).pipe(Effect.orElseSucceed(() => false)))
     ) {
       return yield* new OrchestratorDispatchError({
         commandId: command.commandId,

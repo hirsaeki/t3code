@@ -31,7 +31,6 @@ import * as Fiber from "effect/Fiber";
 import * as FileSystem from "effect/FileSystem";
 import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Scheduler from "effect/Scheduler";
 import * as Schema from "effect/Schema";
@@ -1152,11 +1151,14 @@ describe("UsageService", () => {
         const serialized = JSON.stringify(summary);
         assert.notInclude(serialized, home);
         assert.notInclude(serialized, expected);
-        assert.isTrue(summary.sources.every((entry) =>
-          entry.fingerprint.hostId.startsWith("sha256:") &&
-          entry.fingerprint.resolvedHomePath.startsWith("sha256:") &&
-          entry.fingerprint.volumeId.startsWith("sha256:"),
-        ));
+        assert.isTrue(
+          summary.sources.every(
+            (entry) =>
+              entry.fingerprint.hostId.startsWith("sha256:") &&
+              entry.fingerprint.resolvedHomePath.startsWith("sha256:") &&
+              entry.fingerprint.volumeId.startsWith("sha256:"),
+          ),
+        );
         assert.isTrue(summary.buckets.every((bucket) => bucket.sourcePath?.startsWith("sha256:")));
       }
     }),
@@ -2522,9 +2524,7 @@ describe("UsageService", () => {
       const summary = yield* service.readSummary(WINDOW);
       const sourcesFor = (provider: "opencode" | "antigravity") =>
         summary.sources.filter(
-          (source) =>
-            source.fingerprint.provider === provider &&
-            source.status !== "missing",
+          (source) => source.fingerprint.provider === provider && source.status !== "missing",
         );
       assert.strictEqual(sourcesFor("opencode").length, 1);
       assert.strictEqual(sourcesFor("antigravity").length, 1);
@@ -2604,7 +2604,11 @@ describe("UsageService", () => {
         assert.include(roots, opaqueUsageIdentifier(root));
         assert.strictEqual(
           summary.buckets
-            .filter((bucket) => bucket.provider === "antigravity" && bucket.sourcePath === opaqueUsageIdentifier(root))
+            .filter(
+              (bucket) =>
+                bucket.provider === "antigravity" &&
+                bucket.sourcePath === opaqueUsageIdentifier(root),
+            )
             .reduce((sum, bucket) => sum + bucket.totals.outputTokens, 0),
           outputTokens,
         );
@@ -2659,7 +2663,11 @@ describe("UsageService", () => {
         );
         assert.strictEqual(
           summary.buckets
-            .filter((bucket) => bucket.provider === "antigravity" && bucket.sourcePath === opaqueUsageIdentifier(root))
+            .filter(
+              (bucket) =>
+                bucket.provider === "antigravity" &&
+                bucket.sourcePath === opaqueUsageIdentifier(root),
+            )
             .reduce((sum, bucket) => sum + bucket.totals.outputTokens, 0),
           7,
         );
@@ -3633,9 +3641,12 @@ describe("UsageService", () => {
           );
           yield* upgraded.awaitPersisted;
           assert.strictEqual(SCAN_CACHE_FILE_NAME, "usage-scan-cache-v18.json");
-          assert.strictEqual(yield* Effect.promise(() => NodeFSP.readFile(
-            NodePath.join(stateDir, "t3-write-unrelated", "keep"), "utf8",
-          )), "other writer");
+          assert.strictEqual(
+            yield* Effect.promise(() =>
+              NodeFSP.readFile(NodePath.join(stateDir, "t3-write-unrelated", "keep"), "utf8"),
+            ),
+            "other writer",
+          );
           assert.deepStrictEqual(
             (yield* Effect.promise(() => NodeFSP.readdir(stateDir)))
               .filter((name) => name.startsWith("usage-scan-cache"))
@@ -4099,19 +4110,23 @@ describe("UsageService", () => {
       const release = Promise.withResolvers<void>();
       const read = TranscriptReader.readTranscriptRecords;
       let first = true;
-      const spy = vi.spyOn(TranscriptReader, "readTranscriptRecords").mockImplementation(async (...args) => {
-        const result = await read(...args);
-        if (args[0] === transcript && first) {
-          first = false;
-          parsed.resolve();
-          await release.promise;
-        }
-        return result;
-      });
-      yield* Effect.addFinalizer(() => Effect.sync(() => {
-        release.resolve();
-        spy.mockRestore();
-      }));
+      const spy = vi
+        .spyOn(TranscriptReader, "readTranscriptRecords")
+        .mockImplementation(async (...args) => {
+          const result = await read(...args);
+          if (args[0] === transcript && first) {
+            first = false;
+            parsed.resolve();
+            await release.promise;
+          }
+          return result;
+        });
+      yield* Effect.addFinalizer(() =>
+        Effect.sync(() => {
+          release.resolve();
+          spy.mockRestore();
+        }),
+      );
       yield* Effect.gen(function* () {
         const service = yield* UsageService.make;
         const wide = yield* service.readSummary(WINDOW).pipe(Effect.forkChild);

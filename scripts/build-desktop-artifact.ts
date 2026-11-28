@@ -2870,7 +2870,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   if (!isDesktopPreviewVersion(version)) {
     const publishConfig = yield* resolveGitHubPublishConfig(updateChannel);
     if (mockUpdates) {
-      buildConfig.publish = [{ provider: "generic", url: resolveMockUpdateServerUrl(mockUpdateServerPort) }];
+      buildConfig.publish = [
+        { provider: "generic", url: resolveMockUpdateServerUrl(mockUpdateServerPort) },
+      ];
     } else if (publishConfig) {
       buildConfig.publish = [publishConfig];
     }

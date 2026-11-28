@@ -2107,22 +2107,16 @@ it.layer(
                   version,
                 });
                 // Cached installation details do not attest to current authentication.
-                assert.deepStrictEqual(
-                  probeFields((yield* registry.getProviders)[0]!),
-                  {
-                    ...probeFields(cachedProvider),
-                    status: "warning",
-                    auth: { status: "unknown" },
-                  },
-                );
-                assert.deepStrictEqual(
-                  probeFields((yield* readProviderStatusCache(filePath))!),
-                  {
-                    ...probeFields(cachedProvider),
-                    status: "warning",
-                    auth: { status: "unknown" },
-                  },
-                );
+                assert.deepStrictEqual(probeFields((yield* registry.getProviders)[0]!), {
+                  ...probeFields(cachedProvider),
+                  status: "warning",
+                  auth: { status: "unknown" },
+                });
+                assert.deepStrictEqual(probeFields((yield* readProviderStatusCache(filePath))!), {
+                  ...probeFields(cachedProvider),
+                  status: "warning",
+                  auth: { status: "unknown" },
+                });
               }
 
               yield* registry.refreshInstance(instance.instanceId);
@@ -2214,10 +2208,7 @@ it.layer(
             yield* Effect.gen(function* () {
               const registry = yield* ProviderRegistry.ProviderRegistry;
               assert.strictEqual((yield* registry.getProviders)[0]?.status, failedProvider.status);
-              assert.strictEqual(
-                (yield* readProviderStatusCache(filePath))?.status,
-                "warning",
-              );
+              assert.strictEqual((yield* readProviderStatusCache(filePath))?.status, "warning");
             }).pipe(
               Effect.provide(
                 ProviderRegistry.layer.pipe(
@@ -3921,22 +3912,19 @@ it.layer(
           yield* Fiber.join(persisted);
           const cachedProvider = yield* readProviderStatusCache(filePath);
 
-          assert.deepStrictEqual(
-            cachedProvider,
-            {
-              instanceId: refreshedProvider.instanceId,
-              driver: refreshedProvider.driver,
-              enabled: true,
-              installed: refreshedProvider.installed,
-              version: refreshedProvider.version,
-              checkedAt: refreshedProvider.checkedAt,
-              status: "warning",
-              auth: { status: "unknown" },
-              models: [...initialProvider.models],
-              slashCommands: [],
-              skills: [],
-            },
-          );
+          assert.deepStrictEqual(cachedProvider, {
+            instanceId: refreshedProvider.instanceId,
+            driver: refreshedProvider.driver,
+            enabled: true,
+            installed: refreshedProvider.installed,
+            version: refreshedProvider.version,
+            checkedAt: refreshedProvider.checkedAt,
+            status: "warning",
+            auth: { status: "unknown" },
+            models: [...initialProvider.models],
+            slashCommands: [],
+            skills: [],
+          });
         }).pipe(Effect.provide(runtimeServices));
       }),
     );

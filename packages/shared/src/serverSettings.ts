@@ -9,7 +9,6 @@ import {
   type ProjectId,
   type ProjectScopedServerSettingKey,
   ProjectSettingsOverrides,
-  ProviderInstanceId,
   type ServerProvider,
   ServerSettings,
   type ServerSettingsPatch,
@@ -66,7 +65,10 @@ export function resolveReviewGuideModelSelection(
   providers: ReadonlyArray<ServerProvider> | undefined,
   projectId: ProjectId | null,
 ): ModelSelection {
-  return settings.reviewGuideModelSelection ?? resolveSourceControlWriterModelSelection(settings, providers, projectId);
+  return (
+    settings.reviewGuideModelSelection ??
+    resolveSourceControlWriterModelSelection(settings, providers, projectId)
+  );
 }
 
 export function resolveSpeechPostProcessingModelSelection(

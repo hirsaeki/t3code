@@ -22,16 +22,19 @@ const IOS_BUNDLE_IDENTIFIER_PATTERN = /^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 // The pinned native SDK can dispatch before JS preferences load. A fork build must opt in
 // separately before it embeds a collector; `.invalid` prevents upstream fallback.
 const crashReportingEnabled = repoEnv.T3CODE_MOBILE_DIAGNOSTICS_ENABLED === "true";
-const observeEndpointUrl = crashReportingEnabled && repoEnv.T3CODE_RELAY_URL?.trim()
-  ? new URL("/v1/mobile/observe", repoEnv.T3CODE_RELAY_URL.trim()).toString()
-  : "https://observe.invalid";
+const observeEndpointUrl =
+  crashReportingEnabled && repoEnv.T3CODE_RELAY_URL?.trim()
+    ? new URL("/v1/mobile/observe", repoEnv.T3CODE_RELAY_URL.trim()).toString()
+    : "https://observe.invalid";
 
 const fromRepoRoot = (relativePath: string) => `../../${relativePath}`;
 const forkProjectId = repoEnv.T3_FORK_EXPO_PROJECT_ID?.trim();
 const forkHostedAppHost = repoEnv.T3_FORK_APP_HOST?.trim();
 const forkRelyingParty = repoEnv.T3_FORK_PASSKEY_RP_ID?.trim();
 if (forkProjectId && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(forkProjectId)) {
-  throw new Error("T3_FORK_EXPO_PROJECT_ID must be an Expo project UUID owned by this fork's operator.");
+  throw new Error(
+    "T3_FORK_EXPO_PROJECT_ID must be an Expo project UUID owned by this fork's operator.",
+  );
 }
 for (const host of [forkHostedAppHost, forkRelyingParty]) {
   if (host && !/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/i.test(host)) {
@@ -240,7 +243,9 @@ const config: ExpoConfig = {
     // Avoid Personal Team fallback: it cannot sign App Groups, Apple sign-in or push entitlements.
     appleTeamId: repoEnv.T3CODE_APPLE_TEAM_ID?.trim(),
     associatedDomains: [
-      ...(forkRelyingParty ? [`applinks:${forkRelyingParty}`, `webcredentials:${forkRelyingParty}`] : []),
+      ...(forkRelyingParty
+        ? [`applinks:${forkRelyingParty}`, `webcredentials:${forkRelyingParty}`]
+        : []),
       ...(forkHostedAppHost ? [`applinks:${forkHostedAppHost}`] : []),
     ],
     entitlements: {
@@ -294,14 +299,16 @@ const config: ExpoConfig = {
     predictiveBackGestureEnabled: true,
     // expo-sensors declares this for its pedometer, which the app does not use.
     blockedPermissions: ["android.permission.ACTIVITY_RECOGNITION"],
-    intentFilters: forkHostedAppHost ? [
-      {
-        action: "VIEW",
-        autoVerify: true,
-        data: [{ scheme: "https", host: forkHostedAppHost, pathPrefix: "/threads/" }],
-        category: ["BROWSABLE", "DEFAULT"],
-      },
-    ] : [],
+    intentFilters: forkHostedAppHost
+      ? [
+          {
+            action: "VIEW",
+            autoVerify: true,
+            data: [{ scheme: "https", host: forkHostedAppHost, pathPrefix: "/threads/" }],
+            category: ["BROWSABLE", "DEFAULT"],
+          },
+        ]
+      : [],
   },
   web: {
     favicon: variant.assets.appIcon,

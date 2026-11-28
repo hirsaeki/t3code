@@ -1001,17 +1001,18 @@ it.effect("does not restart a stream cancelled while native finalization is pend
   }).pipe(Effect.provide(layer)),
 );
 
-
 it.effect("discloses pinned model sources and license identifiers before download", () =>
   Effect.gen(function* () {
     const speech = yield* SpeechService.SpeechService;
     const result = yield* speech.models(false);
-    expect(result.models).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        id: "test-model",
-        license: "MIT",
-        sourceUrl: `https://huggingface.co/test-model/blob/${"a".repeat(40)}/README.md`,
-      }),
-    ]));
+    expect(result.models).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: "test-model",
+          license: "MIT",
+          sourceUrl: `https://huggingface.co/test-model/blob/${"a".repeat(40)}/README.md`,
+        }),
+      ]),
+    );
   }).pipe(Effect.provide(layer)),
 );

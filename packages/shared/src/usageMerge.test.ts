@@ -123,14 +123,20 @@ describe("mergeUsage", () => {
     const merged = mergeUsage(
       [
         environment("env-a", summary([bucket()], [shared])),
-        environment("env-b", summary(
-          [bucket({ sourcePath: opaqueUsageIdentifier(shared.homePath) })],
-          [{ ...shared,
-            hostId: opaqueUsageIdentifier(shared.hostId),
-            homePath: opaqueUsageIdentifier(shared.homePath),
-            volumeId: opaqueUsageIdentifier(`vol-${shared.hostId}`),
-          }],
-        )),
+        environment(
+          "env-b",
+          summary(
+            [bucket({ sourcePath: opaqueUsageIdentifier(shared.homePath) })],
+            [
+              {
+                ...shared,
+                hostId: opaqueUsageIdentifier(shared.hostId),
+                homePath: opaqueUsageIdentifier(shared.homePath),
+                volumeId: opaqueUsageIdentifier(`vol-${shared.hostId}`),
+              },
+            ],
+          ),
+        ),
       ],
       USAGE_CONTRACT_VERSION,
     );

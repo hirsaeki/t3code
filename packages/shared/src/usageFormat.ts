@@ -62,7 +62,9 @@ export function usageSourceMessages(
     }
     let message = source.message;
     if (source.malformedRecords > 0) {
-      const { hostId, provider, resolvedHomePath, volumeId } = opaqueUsageFingerprint(source.fingerprint);
+      const { hostId, provider, resolvedHomePath, volumeId } = opaqueUsageFingerprint(
+        source.fingerprint,
+      );
       const key = JSON.stringify([hostId, provider, resolvedHomePath, volumeId]);
       malformedBySource.set(
         key,

@@ -10,6 +10,7 @@ import * as NodeZlib from "node:zlib";
 
 import { afterEach, assert, beforeEach, describe, it } from "@effect/vitest";
 import { totalTokens, type TranscriptUsageFormat } from "@t3tools/provider-core/server/usage";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Schema from "effect/Schema";
 
 import { TEST_FORMATS } from "./usageTestFormats.ts";
@@ -81,28 +82,34 @@ function codexUsageLine(outputTokens: number, secondsOffset: number): string {
 }
 
 describe("transcript file boundaries", () => {
-  it.skipIf(process.platform === "win32")("skips symlinks, FIFOs, and paths outside the selected root", async () => {
-    const root = NodePath.join(dir, "selected");
-    const outside = NodePath.join(dir, "outside");
-    await NodeFSP.mkdir(root);
-    await NodeFSP.mkdir(outside);
-    const regular = NodePath.join(root, "regular.jsonl");
-    const external = NodePath.join(outside, "external.jsonl");
-    const link = NodePath.join(root, "linked.jsonl");
-    const pipe = NodePath.join(root, "pipe.jsonl");
-    await NodeFSP.writeFile(regular, claudeLine(1, 5));
-    await NodeFSP.writeFile(external, claudeLine(2, 99));
-    await NodeFSP.symlink(external, link);
-    await NodeFSP.symlink(outside, NodePath.join(root, "linked-dir"));
-    NodeChildProcess.execFileSync("mkfifo", [pipe]);
-    const listed = await listTranscriptFiles(root, 0);
-    assert.deepStrictEqual(listed.files.map((file) => file.path), [regular]);
-    for (const path of [link, pipe, external, root]) {
-      assert.isNull(await readTranscriptRecords(path, TEST_FORMATS.claude, undefined, { root }));
-    }
-    const parsed = await readTranscriptRecords(regular, TEST_FORMATS.claude, undefined, { root });
-    assert.strictEqual(parsed?.records[0]?.totals.outputTokens, 5);
-  });
+  it.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "skips symlinks, FIFOs, and paths outside the selected root",
+    async () => {
+      const root = NodePath.join(dir, "selected");
+      const outside = NodePath.join(dir, "outside");
+      await NodeFSP.mkdir(root);
+      await NodeFSP.mkdir(outside);
+      const regular = NodePath.join(root, "regular.jsonl");
+      const external = NodePath.join(outside, "external.jsonl");
+      const link = NodePath.join(root, "linked.jsonl");
+      const pipe = NodePath.join(root, "pipe.jsonl");
+      await NodeFSP.writeFile(regular, claudeLine(1, 5));
+      await NodeFSP.writeFile(external, claudeLine(2, 99));
+      await NodeFSP.symlink(external, link);
+      await NodeFSP.symlink(outside, NodePath.join(root, "linked-dir"));
+      NodeChildProcess.execFileSync("mkfifo", [pipe]);
+      const listed = await listTranscriptFiles(root, 0);
+      assert.deepStrictEqual(
+        listed.files.map((file) => file.path),
+        [regular],
+      );
+      for (const path of [link, pipe, external, root]) {
+        assert.isNull(await readTranscriptRecords(path, TEST_FORMATS.claude, undefined, { root }));
+      }
+      const parsed = await readTranscriptRecords(regular, TEST_FORMATS.claude, undefined, { root });
+      assert.strictEqual(parsed?.records[0]?.totals.outputTokens, 5);
+    },
+  );
 
   it("bounds file size and snapshots the readable extent before a file grows", async () => {
     const oversized = NodePath.join(dir, "oversized.jsonl");

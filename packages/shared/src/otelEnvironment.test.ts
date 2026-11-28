@@ -390,7 +390,9 @@ describe("isRelayTracingEnabled", () => {
   it("requires relay opt-in and respects the SDK kill switches", () => {
     assert.isFalse(OtelEnvironment.isRelayTracingEnabled({}));
     assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ T3CODE_TELEMETRY_ENABLED: "true" }));
-    assert.isTrue(OtelEnvironment.isRelayTracingEnabled({ T3CODE_RELAY_TELEMETRY_ENABLED: "true" }));
+    assert.isTrue(
+      OtelEnvironment.isRelayTracingEnabled({ T3CODE_RELAY_TELEMETRY_ENABLED: "true" }),
+    );
     assert.isFalse(OtelEnvironment.isRelayTracingEnabled({ OTEL_SDK_DISABLED: "true" }));
     assert.isTrue(
       OtelEnvironment.isRelayTracingEnabled({

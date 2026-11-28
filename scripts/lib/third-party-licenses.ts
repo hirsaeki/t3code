@@ -608,7 +608,9 @@ async function collectProductionDependencyPackages(
       const resolved = await resolveDependencyPackage(dependencyName, packageJsonPath);
       if (!resolved) {
         if (dependencyName in (packageJson.dependencies ?? {})) {
-          throw new Error(`Missing production dependency ${dependencyName} from ${packageJsonPath}.`);
+          throw new Error(
+            `Missing production dependency ${dependencyName} from ${packageJsonPath}.`,
+          );
         }
         continue;
       }
@@ -853,16 +855,34 @@ function findPackageOverride(
 }
 
 const REVIEWED_STANDARD_LICENSES = new Set([
-  "0BSD", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "BSD-4-Clause",
-  "BlueOak-1.0.0", "CC0-1.0", "CC-BY-4.0", "ISC", "MIT", "MIT-0",
-  "MPL-2.0", "OFL-1.1", "Python-2.0", "Unlicense", "Unicode-3.0", "Zlib",
+  "0BSD",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSD-4-Clause",
+  "BlueOak-1.0.0",
+  "CC0-1.0",
+  "CC-BY-4.0",
+  "ISC",
+  "MIT",
+  "MIT-0",
+  "MPL-2.0",
+  "OFL-1.1",
+  "Python-2.0",
+  "Unlicense",
+  "Unicode-3.0",
+  "Zlib",
 ]);
 
 function hasStandardLicenseExpression(license: string): boolean {
   const tokens = license.replace(/[()]/g, " ").trim().split(/\s+/);
-  return tokens.length > 0 && tokens.every((token, index) =>
-    index % 2 === 0 ? REVIEWED_STANDARD_LICENSES.has(token) : token === "AND" || token === "OR",
-  ) && tokens.length % 2 === 1;
+  return (
+    tokens.length > 0 &&
+    tokens.every((token, index) =>
+      index % 2 === 0 ? REVIEWED_STANDARD_LICENSES.has(token) : token === "AND" || token === "OR",
+    ) &&
+    tokens.length % 2 === 1
+  );
 }
 
 async function packageEntry(
@@ -1057,7 +1077,9 @@ export async function writeStagedThirdPartyLicenses(input: {
 }): Promise<void> {
   const manifest = await generateThirdPartyLicenseManifest({
     configFile: input.configFile,
-    packageManifests: [{ bundle: input.bundle, path: NodePath.join(input.stageDirectory, "package.json") }],
+    packageManifests: [
+      { bundle: input.bundle, path: NodePath.join(input.stageDirectory, "package.json") },
+    ],
   });
   await NodeFSP.writeFile(
     NodePath.join(input.stageDirectory, THIRD_PARTY_LICENSES_FILE_NAME),
@@ -1080,19 +1102,26 @@ export async function generateCargoLicenseManifest(input: {
     if (!isRecord(pkg)) throw new Error("Invalid Cargo package metadata.");
     if (pkg.source === null) continue;
     const manifestPath = readRequiredString(pkg, "manifest_path", "Cargo package");
-    const entry = await packageEntry({
-      bundles: new Set([input.bundle]),
-      packageRoot: NodePath.dirname(manifestPath),
-      packageJson: {
-        name: readRequiredString(pkg, "name", "Cargo package"),
-        version: readRequiredString(pkg, "version", "Cargo package"),
-        license: pkg.license,
-        repository: pkg.repository,
+    const entry = await packageEntry(
+      {
+        bundles: new Set([input.bundle]),
+        packageRoot: NodePath.dirname(manifestPath),
+        packageJson: {
+          name: readRequiredString(pkg, "name", "Cargo package"),
+          version: readRequiredString(pkg, "version", "Cargo package"),
+          license: pkg.license,
+          repository: pkg.repository,
+        },
       },
-    }, config, directory, new Map(), new Map());
+      config,
+      directory,
+      new Map(),
+      new Map(),
+    );
     entries.push(entry);
   }
-  if (entries.length === 0) throw new Error("Cargo license generation found no dependency notices.");
+  if (entries.length === 0)
+    throw new Error("Cargo license generation found no dependency notices.");
   assertUniqueEntries(entries);
   return { schemaVersion: 1, entries: entries.sort(entrySort) };
 }

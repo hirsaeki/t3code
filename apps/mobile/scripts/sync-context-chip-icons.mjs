@@ -88,7 +88,18 @@ await renderIcon("skill", skillSvg);
 
 // Native model chips use the same original neutral glyph as the fork application.
 ensureForkBrandAssets();
-const providerDrivers = ["claudeAgent", "codex", "cursor", "fx", "grok", "kiro", "muse", "opencode", "pi", "antigravity"];
+const providerDrivers = [
+  "claudeAgent",
+  "codex",
+  "cursor",
+  "fx",
+  "grok",
+  "kiro",
+  "muse",
+  "opencode",
+  "pi",
+  "antigravity",
+];
 
 const tokens = [...lucideIcons, "skill"].sort();
 const generatedSource = `import type { ImageSourcePropType } from "react-native";\n\nexport const CONTEXT_CHIP_ICON_SOURCES = {\n${tokens
@@ -106,6 +117,9 @@ const providerSource = `\nexport const PROVIDER_CHIP_ICONS: Readonly<\n  Record<
     }
   >\n> = {\n${providerDrivers
     .toSorted()
-    .map((driverKind) => `  ${driverKind}: {\n    source: require("../../../../assets/fork/icon-monochrome.png"),\n    tintsIcon: true,\n  },`)
+    .map(
+      (driverKind) =>
+        `  ${driverKind}: {\n    source: require("../../../../assets/fork/icon-monochrome.png"),\n    tintsIcon: true,\n  },`,
+    )
     .join("\n")}\n};\n`;
 NodeFS.writeFileSync(generatedModulePath, generatedSource + providerSource);

@@ -28,13 +28,17 @@ export const stageDistributionNotices = Effect.fn("stageDistributionNotices")(fu
 }) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  yield* fs.copyFile(path.join(input.repoRoot, "LICENSE"), path.join(input.stageDirectory, "LICENSE"));
+  yield* fs.copyFile(
+    path.join(input.repoRoot, "LICENSE"),
+    path.join(input.stageDirectory, "LICENSE"),
+  );
   yield* Effect.tryPromise({
-    try: () => writeStagedThirdPartyLicenses({
-      stageDirectory: input.stageDirectory,
-      configFile: path.join(input.repoRoot, "third-party-licenses.config.json"),
-      bundle: input.bundle,
-    }),
+    try: () =>
+      writeStagedThirdPartyLicenses({
+        stageDirectory: input.stageDirectory,
+        configFile: path.join(input.repoRoot, "third-party-licenses.config.json"),
+        bundle: input.bundle,
+      }),
     catch: (cause) => new DistributionLicenseError({ artifact: input.bundle, cause }),
   });
 });
@@ -53,19 +57,28 @@ export const stageCargoNotices = Effect.fn("stageCargoNotices")(function* (input
   const entries = new Map<string, ThirdPartyLicenseEntry>();
   for (const target of input.targets) {
     const command = yield* resolveSpawnCommand("cargo", [
-      "metadata", "--locked", "--format-version", "1", "--filter-platform", target,
-      "--manifest-path", input.manifestPath,
+      "metadata",
+      "--locked",
+      "--format-version",
+      "1",
+      "--filter-platform",
+      target,
+      "--manifest-path",
+      input.manifestPath,
     ]);
-    const stdout = yield* spawner.string(ChildProcess.make(command.command, command.args, {
-      cwd: input.repoRoot,
-      shell: command.shell,
-    }));
-    const manifest = yield* Effect.tryPromise({
-      try: () => generateCargoLicenseManifest({
-        metadata: JSON.parse(stdout),
-        configFile: path.join(input.repoRoot, "third-party-licenses.config.json"),
-        bundle: input.bundle,
+    const stdout = yield* spawner.string(
+      ChildProcess.make(command.command, command.args, {
+        cwd: input.repoRoot,
+        shell: command.shell,
       }),
+    );
+    const manifest = yield* Effect.tryPromise({
+      try: () =>
+        generateCargoLicenseManifest({
+          metadata: JSON.parse(stdout),
+          configFile: path.join(input.repoRoot, "third-party-licenses.config.json"),
+          bundle: input.bundle,
+        }),
       catch: (cause) => new DistributionLicenseError({ artifact: input.bundle, cause }),
     });
     for (const entry of manifest.entries) entries.set(`${entry.name}@${entry.version}`, entry);

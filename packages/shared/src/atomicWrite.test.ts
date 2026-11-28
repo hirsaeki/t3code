@@ -58,10 +58,16 @@ it.layer(NodeServices.layer)("writeFileStringAtomically", (it) => {
         rename: () => Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never)),
       });
       const writing = yield* writeFileStringAtomically({
-        filePath, contents: "private-derived-data", tempPrefix: "usage-cache.json.",
+        filePath,
+        contents: "private-derived-data",
+        tempPrefix: "usage-cache.json.",
       }).pipe(Effect.provideService(FileSystem.FileSystem, paused), Effect.forkChild);
       yield* Deferred.await(started);
-      assert.strictEqual((yield* fs.readDirectory(root)).filter((name) => name.startsWith("usage-cache.json.")).length, 1);
+      assert.strictEqual(
+        (yield* fs.readDirectory(root)).filter((name) => name.startsWith("usage-cache.json."))
+          .length,
+        1,
+      );
       yield* Fiber.interrupt(writing);
       assert.deepStrictEqual(yield* fs.readDirectory(root), ["t3-write-unrelated"]);
     }),

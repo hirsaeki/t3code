@@ -86,13 +86,15 @@ export const make = Effect.gen(function* () {
   ) {
     const settings = yield* serverSettings.getSettings.pipe(
       Effect.mapError(
-        (cause) => new TextGenerationError({ operation, detail: "Could not read helper settings.", cause }),
+        (cause) =>
+          new TextGenerationError({ operation, detail: "Could not read helper settings.", cause }),
       ),
     );
     if (!settings.helperTextGenerationEnabled) {
       return yield* new TextGenerationError({
         operation,
-        detail: "AI text helpers are off. Enable them in Settings → Threads after choosing their provider and reviewing usage charges.",
+        detail:
+          "AI text helpers are off. Enable them in Settings → Threads after choosing their provider and reviewing usage charges.",
       });
     }
     const blockedReason = disallowedDriverReason(
@@ -106,7 +108,8 @@ export const make = Effect.gen(function* () {
     if (!resolveTextGenerationSelectionEnabled(settings, projectId ?? null, selection.instanceId)) {
       return yield* new TextGenerationError({
         operation,
-        detail: "The selected helper provider is disabled for this project. Choose an enabled provider explicitly in Settings.",
+        detail:
+          "The selected helper provider is disabled for this project. Choose an enabled provider explicitly in Settings.",
       });
     }
     const textGenerator = yield* textGenerators.runner(selection.instanceId);
@@ -147,7 +150,8 @@ export const make = Effect.gen(function* () {
     if (unusable) {
       return yield* new TextGenerationError({
         operation,
-        detail: "The selected helper provider cannot run this request. Choose a suitable provider explicitly in Settings; helper requests never switch accounts automatically.",
+        detail:
+          "The selected helper provider cannot run this request. Choose a suitable provider explicitly in Settings; helper requests never switch accounts automatically.",
       });
     }
     return yield* installationGate.execute(
@@ -204,14 +208,25 @@ export const make = Effect.gen(function* () {
     generateThreadTitle: Effect.fn("TextGeneration.generateThreadTitle")(function* (input) {
       const settings = yield* serverSettings.getSettings.pipe(
         Effect.mapError(
-          (cause) => new TextGenerationError({ operation: "generateThreadTitle", detail: "Could not read helper settings.", cause }),
+          (cause) =>
+            new TextGenerationError({
+              operation: "generateThreadTitle",
+              detail: "Could not read helper settings.",
+              cause,
+            }),
         ),
       );
       if (!settings.helperTextGenerationEnabled) {
-        const firstLine = input.message.split(/\r?\n/u).find(
-          (line) => line.trim() && !/^(?:USER|ASSISTANT):$|^\[Earlier content truncated\]$/u.test(line.trim()),
-        );
-        return { title: sanitizeThreadTitle(firstLine ?? input.attachments?.[0]?.name ?? "New thread") };
+        const firstLine = input.message
+          .split(/\r?\n/u)
+          .find(
+            (line) =>
+              line.trim() &&
+              !/^(?:USER|ASSISTANT):$|^\[Earlier content truncated\]$/u.test(line.trim()),
+          );
+        return {
+          title: sanitizeThreadTitle(firstLine ?? input.attachments?.[0]?.name ?? "New thread"),
+        };
       }
       return yield* generate(
         "generateThreadTitle",

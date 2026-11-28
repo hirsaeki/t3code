@@ -83,7 +83,10 @@ it("preserves Handy's accelerated balanced pick after filtering T3's offered can
       languages.join(","),
     ).toBe(expected?.model.repository);
   }
-  const excluded = { ...catalog.models.find((entry) => entry.id === "whisper-medium")!, license: "cc-by-nc-4.0" };
+  const excluded = {
+    ...catalog.models.find((entry) => entry.id === "whisper-medium")!,
+    license: "cc-by-nc-4.0",
+  };
   const allowed = { ...catalog.models[1]!, languages: ["en"] };
   const filtered = generate([excluded, allowed]).models;
   expect([...recommendSpeechModels(filtered, ["en"], "accelerated").keys()]).toEqual([

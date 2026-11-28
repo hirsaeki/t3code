@@ -8,9 +8,12 @@ export function subscribeChatGptHandoff(
   _owner: string,
   _endpoints: { discoveryUrl: string; resource: string } | undefined = undefined,
 ): Stream.Stream<ChatGptHandoffState, ProviderSetupError> {
-  return Stream.fail(new ProviderSetupError({
-    instanceId: input.instanceId,
-    operation: "handoff",
-    detail: "Remote ChatGPT credential transfer is disabled in t3-fork. Use a native Codex CLI login on the destination under its applicable terms.",
-  }));
+  return Stream.fail(
+    new ProviderSetupError({
+      instanceId: input.instanceId,
+      operation: "handoff",
+      detail:
+        "Remote ChatGPT credential transfer is disabled in t3-fork. Use a native Codex CLI login on the destination under its applicable terms.",
+    }),
+  );
 }
