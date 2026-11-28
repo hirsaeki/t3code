@@ -47,7 +47,7 @@ const make = Effect.gen(function* () {
   );
   yield* purge;
   return CursorUsageAccounts.of({
-    scan: ({ instances }) =>
+    scan: Effect.fn("CursorUsageAccounts.scan")(({ instances }) =>
       purge.pipe(
         Effect.as(
           instances.length === 0
@@ -63,8 +63,9 @@ const make = Effect.gen(function* () {
               ],
         ),
       ),
+    ),
     awaitPersisted: purge,
-    invalidate: () => purge,
+    invalidate: Effect.fn("CursorUsageAccounts.invalidate")(() => purge),
   });
 });
 
