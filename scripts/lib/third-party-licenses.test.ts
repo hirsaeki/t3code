@@ -217,6 +217,68 @@ describe("third-party license generation", () => {
     expect(manifest.entries.some((entry) => entry.name === "demo-dependency")).toBe(true);
   });
 
+  it("records the installed package identity behind an npm alias", async () => {
+    const fixture = await createFixture();
+    await writeJson(NodePath.join(fixture.dependencyRoot, "package.json"), {
+      name: "actual-dependency",
+      version: "1.2.3",
+      license: "MIT",
+    });
+    const manifest = await generateThirdPartyLicenseManifest({
+      configFile: fixture.configFile,
+      packageManifests: [{ bundle: "web", path: fixture.appManifest }],
+    });
+    expect(manifest.entries.find((entry) => entry.name === "actual-dependency")).toMatchObject({
+      version: "1.2.3",
+      noticeText: "Demo MIT license text",
+    });
+  });
+
+  it("honors pnpm removal edges without hiding missing or installed packages", async () => {
+    const fixture = await createFixture();
+    const externalConfig = await createFixture();
+    const nestedManifest = NodePath.join(fixture.root, "apps", "web", "package.json");
+    await NodeFSP.mkdir(NodePath.dirname(nestedManifest), { recursive: true });
+    await NodeFSP.copyFile(fixture.appManifest, nestedManifest);
+    await writeJson(NodePath.join(fixture.dependencyRoot, "package.json"), {
+      name: "demo-dependency",
+      version: "1.2.3",
+      license: "MIT",
+      dependencies: { "removed-child": "1.0.0" },
+    });
+    const generate = () =>
+      generateThirdPartyLicenseManifest({
+        configFile: externalConfig.configFile,
+        packageManifests: [{ bundle: "web", path: nestedManifest }],
+      });
+    await expect(generate()).rejects.toThrow(/Missing production dependency removed-child/);
+    const workspaceFile = NodePath.join(fixture.root, "pnpm-workspace.yaml");
+    await NodeFSP.writeFile(workspaceFile, 'overrides:\n  "other-parent>removed-child": "-"\n');
+    await expect(generate()).rejects.toThrow(/Missing production dependency removed-child/);
+    await NodeFSP.writeFile(workspaceFile, 'overrides:\n  "demo-dependency>removed-child": "-"\n');
+    expect((await generate()).entries.some((entry) => entry.name === "demo-dependency")).toBe(true);
+
+    // Staged installs use their own workspace, even when the notice config is outside the stage.
+    await writeStagedThirdPartyLicenses({
+      configFile: externalConfig.configFile,
+      stageDirectory: fixture.root,
+      bundle: "cli",
+    });
+
+    const childRoot = NodePath.join(fixture.root, "node_modules", "removed-child");
+    await writeJson(NodePath.join(childRoot, "package.json"), {
+      name: "removed-child",
+      version: "1.0.0",
+      license: "MIT",
+    });
+    await NodeFSP.writeFile(NodePath.join(childRoot, "LICENSE"), "Installed child license text\n");
+    expect(
+      (await generate()).entries.find((entry) => entry.name === "removed-child"),
+    ).toMatchObject({
+      noticeText: "Installed child license text",
+    });
+  });
+
   it("leaves type-only packages out of the notices but still walks their dependencies", async () => {
     const fixture = await createFixture();
     const modules = NodePath.join(fixture.root, "node_modules");

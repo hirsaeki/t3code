@@ -16,7 +16,7 @@ const textGenerationSelection = {
 };
 const acpSelection = { instanceId: ProviderInstanceId.make("acp_local"), model: "default" };
 
-it.effect("cleanup pinned to a provider that cannot generate text uses the text model", () =>
+it.effect("cleanup keeps its explicit provider without falling back to the text model", () =>
   Effect.gen(function* () {
     const used = yield* Ref.make<ModelSelection | null>(null);
     const layer = SpeechPostProcessing.layer.pipe(
@@ -75,7 +75,7 @@ it.effect("cleanup pinned to a provider that cannot generate text uses the text 
     const selection = yield* Ref.get(used);
     assert.deepStrictEqual(
       { instanceId: selection?.instanceId, model: selection?.model },
-      textGenerationSelection,
+      acpSelection,
     );
   }),
 );

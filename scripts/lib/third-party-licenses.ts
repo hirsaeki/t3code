@@ -5,6 +5,8 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeModule from "node:module";
 
+import { fromYaml } from "@t3tools/shared/schemaYaml";
+import * as Schema from "effect/Schema";
 import type { Plugin } from "vite-plus";
 
 const THIRD_PARTY_LICENSES_FILE_NAME = "third-party-licenses.json";
@@ -507,7 +509,8 @@ async function resolveDependencyPackage(
     const packageRoot = NodePath.join(current, "node_modules", dependencyName);
     try {
       const packageJson = await readPackageJson(NodePath.join(packageRoot, "package.json"));
-      if (packageJson.name === dependencyName) {
+      // An installed npm alias keeps its target package's name at the requested dependency path.
+      if (typeof packageJson.name === "string") {
         return { packageJson, packageRoot: await NodeFSP.realpath(packageRoot) };
       }
     } catch (error) {
@@ -527,6 +530,37 @@ function dependencyNames(packageJson: PackageJson): ReadonlyArray<string> {
       ...Object.keys(packageJson.optionalDependencies ?? {}),
     ]),
   ].sort((left, right) => left.localeCompare(right));
+}
+
+const decodeWorkspaceOverrides = Schema.decodeUnknownSync(
+  fromYaml(
+    Schema.Struct({
+      overrides: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+    }),
+  ),
+);
+
+async function readRemovedDependencyEdges(packageJsonPath: string): Promise<ReadonlySet<string>> {
+  let directory = NodePath.dirname(packageJsonPath);
+  while (true) {
+    try {
+      const source = await NodeFSP.readFile(
+        NodePath.join(directory, "pnpm-workspace.yaml"),
+        "utf8",
+      );
+      const { overrides = {} } = decodeWorkspaceOverrides(source);
+      return new Set(
+        Object.entries(overrides)
+          .filter(([, value]) => value === "-")
+          .map(([selector]) => selector),
+      );
+    } catch (error) {
+      if (!isRecord(error) || error.code !== "ENOENT") throw error;
+    }
+    const parent = NodePath.dirname(directory);
+    if (parent === directory) return new Set();
+    directory = parent;
+  }
 }
 
 interface ExportTarget {
@@ -602,12 +636,19 @@ async function collectProductionDependencyPackages(
   };
   const visited = new Set<string>();
 
-  const visitManifest = async (packageJsonPath: string, bundle: string): Promise<void> => {
+  const visitManifest = async (
+    packageJsonPath: string,
+    bundle: string,
+    removedDependencyEdges: ReadonlySet<string>,
+  ): Promise<void> => {
     const packageJson = await readPackageJson(packageJsonPath);
     for (const dependencyName of dependencyNames(packageJson)) {
       const resolved = await resolveDependencyPackage(dependencyName, packageJsonPath);
       if (!resolved) {
-        if (dependencyName in (packageJson.dependencies ?? {})) {
+        const explicitlyRemoved =
+          typeof packageJson.name === "string" &&
+          removedDependencyEdges.has(`${packageJson.name}>${dependencyName}`);
+        if (dependencyName in (packageJson.dependencies ?? {}) && !explicitlyRemoved) {
           throw new Error(
             `Missing production dependency ${dependencyName} from ${packageJsonPath}.`,
           );
@@ -639,12 +680,17 @@ async function collectProductionDependencyPackages(
         }
       }
 
-      await visitManifest(dependencyPackageJsonPath, bundle);
+      await visitManifest(dependencyPackageJsonPath, bundle, removedDependencyEdges);
     }
   };
 
   for (const manifest of packageManifests) {
-    await visitManifest(asPath(manifest.path), manifest.bundle);
+    const packageJsonPath = asPath(manifest.path);
+    await visitManifest(
+      packageJsonPath,
+      manifest.bundle,
+      await readRemovedDependencyEdges(packageJsonPath),
+    );
   }
   return collection;
 }

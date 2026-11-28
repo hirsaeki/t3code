@@ -144,12 +144,12 @@ const analyticsLayerWith = (client: HttpClient.HttpClient, policy?: ManagedPolic
  * flushes run against a client that answers every send with `respond`.
  * Returns the sent batches.
  */
-const sendFor = (
+const sendFor = <E = never>(
   minutes: number,
   respond: Respond,
   record: Effect.Effect<
     void,
-    never,
+    E,
     AnalyticsService.AnalyticsService | Effect.Services<typeof getTelemetryIdentity>
   > = recordTwentyEvents,
   policy?: ManagedPolicyDocument,

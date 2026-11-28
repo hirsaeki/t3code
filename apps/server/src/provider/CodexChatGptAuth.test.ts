@@ -421,14 +421,17 @@ const provision = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.scoped,
     Effect.provide(
-      ServerConfig.layerTest(process.cwd(), { prefix: "t3-chatgpt-auth-test-" }).pipe(
-        Layer.updateService(ServerConfig.ServerConfig, (config) =>
+      Layer.effect(
+        ServerConfig.ServerConfig,
+        Effect.map(ServerConfig.ServerConfig, (config) =>
           ServerConfig.ServerConfig.of({
             ...config,
             mode: "desktop",
             desktopBootstrapToken: "fixture-desktop-bootstrap",
           }),
         ),
+      ).pipe(
+        Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-chatgpt-auth-test-" })),
         Layer.provideMerge(
           Layer.mergeAll(FetchHttpClient.layer, NodeServices.layer, NodePlatformCrypto.layer),
         ),
@@ -1783,14 +1786,17 @@ const provideBroker = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.scoped,
     Effect.provide(
-      ServerConfig.layerTest(process.cwd(), { prefix: "t3-renewal-test-" }).pipe(
-        Layer.updateService(ServerConfig.ServerConfig, (config) =>
+      Layer.effect(
+        ServerConfig.ServerConfig,
+        Effect.map(ServerConfig.ServerConfig, (config) =>
           ServerConfig.ServerConfig.of({
             ...config,
             mode: "desktop",
             desktopBootstrapToken: "fixture-desktop-bootstrap",
           }),
         ),
+      ).pipe(
+        Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-renewal-test-" })),
         Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer)),
       ),
     ),

@@ -247,7 +247,7 @@ describe("DesktopPreReadyPlatform", () => {
         const entry = writeFileSyncMock.mock.calls.find(
           ([path]) => path === "/xdg/applications/com.hirsaeki.t3fork.desktop",
         )?.[1];
-        assert.include(entry, 'Exec="/opt/t3-fork/t3code" %U');
+        assert.include(entry, "Exec=/opt/t3-fork/t3code %U");
       }),
     ).pipe(Effect.ensuring(Effect.sync(() => vi.unstubAllEnvs())));
   });

@@ -292,7 +292,7 @@ describe("DesktopLinuxUrlHandler", () => {
         environment: { desktopLauncherPath: Option.some("/opt/t3-fork/t3code") },
       });
 
-      assert.include(recorded.files[0]?.content, 'Exec="/opt/t3-fork/t3code" %U');
+      assert.include(recorded.files[0]?.content, "Exec=/opt/t3-fork/t3code %U");
     });
   });
 
@@ -506,6 +506,7 @@ const registerWithRealFileSystem = (run: ThemeIconRun) =>
               Path.Path.pipe(
                 Effect.map((path) =>
                   makeEnvironment(path, {
+                    linuxDesktopEntryName: "com.example.T3Fork.desktop",
                     linuxApplicationsDir: path.join(run.root, "applications"),
                   }),
                 ),
@@ -615,17 +616,17 @@ it.layer(NodeServices.layer)("DesktopLinuxUrlHandler theme icons", (it) => {
 
       yield* registerWithRealFileSystem(run);
       assert.deepEqual([...(yield* fileSystem.readDirectory(fixture.appsDir))].sort(), [
-        "com.hirsaeki.t3fork.png",
-        "com.hirsaeki.t3fork.png",
+        "com.example.T3Fork.png",
+        "com.example.t3fork.png",
       ]);
-      for (const name of ["com.hirsaeki.t3fork", "com.hirsaeki.t3fork"]) {
+      for (const name of ["com.example.t3fork", "com.example.T3Fork"]) {
         const target = path.join(fixture.appsDir, `${name}.png`);
         assert.deepEqual([...(yield* fileSystem.readFile(target))], [...icon]);
         yield* fileSystem.utimes(target, fixture.pastSeconds, fixture.pastSeconds);
       }
 
       yield* registerWithRealFileSystem(run);
-      for (const name of ["com.hirsaeki.t3fork", "com.hirsaeki.t3fork"]) {
+      for (const name of ["com.example.t3fork", "com.example.T3Fork"]) {
         const info = yield* fileSystem.stat(path.join(fixture.appsDir, `${name}.png`));
         assert.equal(Option.getOrThrow(info.mtime).getTime(), fixture.pastSeconds * 1000);
       }
@@ -640,8 +641,8 @@ it.layer(NodeServices.layer)("DesktopLinuxUrlHandler theme icons", (it) => {
       const path = yield* Path.Path;
       const fixture = yield* themeIconFixture(new Uint8Array([1, 2, 3]));
       yield* fixture.seedCache;
-      const lower = path.join(fixture.appsDir, "com.hirsaeki.t3fork.png");
-      const upper = path.join(fixture.appsDir, "com.hirsaeki.t3fork.png");
+      const lower = path.join(fixture.appsDir, "com.example.t3fork.png");
+      const upper = path.join(fixture.appsDir, "com.example.T3Fork.png");
       yield* fileSystem.writeFile(lower, new Uint8Array([3, 2, 1]));
       yield* fileSystem.writeFile(upper, new Uint8Array([1, 2, 3]));
       for (const target of [lower, upper]) {
@@ -683,7 +684,7 @@ it.layer(NodeServices.layer)("DesktopLinuxUrlHandler theme icons", (it) => {
       yield* registerWithRealFileSystem(run);
 
       assert.isTrue(
-        yield* fileSystem.exists(path.join(fixture.appsDir, "com.hirsaeki.t3fork.png")),
+        yield* fileSystem.exists(path.join(fixture.appsDir, "com.example.t3fork.png")),
       );
       assert.equal(iconCacheRuns(run), 1);
     }),
