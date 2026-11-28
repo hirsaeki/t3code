@@ -15,7 +15,6 @@ import * as Random from "effect/Random";
 import * as Ref from "effect/Ref";
 import * as Result from "effect/Result";
 import * as Semaphore from "effect/Semaphore";
-import * as Scope from "effect/Scope";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
@@ -370,7 +369,13 @@ export const make = Effect.gen(function* () {
         TelemetryEnvConfig.pipe(
           Effect.provideService(
             ConfigProvider.ConfigProvider,
-            ConfigProvider.fromEnv({ env: hostEnvironment }),
+            ConfigProvider.fromEnv({
+              env: Object.fromEntries(
+                Object.entries(hostEnvironment).filter(
+                  (entry): entry is [string, string] => entry[1] !== undefined,
+                ),
+              ),
+            }),
           ),
           Effect.orElseSucceed(() => ({ ...initialConfig, enabled: false })),
         ),
@@ -383,13 +388,15 @@ export const make = Effect.gen(function* () {
     const config = yield* currentConfig;
     return config.enabled && config.posthogHost.trim() !== "" && config.posthogKey.trim() !== "";
   });
-  const scope = yield* Effect.scope;
+  // Keep the construction services and scope available when consent arrives in a later caller.
+  const initializationContext =
+    yield* Effect.context<Effect.Services<ReturnType<typeof makeEnabled>>>();
   const initialized = yield* Ref.make<AnalyticsService["Service"] | undefined>(undefined);
   // Consent can arrive after desktop startup. Nothing opens an identity, queue or timer before it.
   const initialize = yield* Effect.cached(
     currentConfig.pipe(
       Effect.flatMap((config) => makeEnabled(config, telemetryEnabled)),
-      Effect.provideService(Scope.Scope, scope),
+      Effect.provideContext(initializationContext),
       Effect.tap((service) => Ref.set(initialized, service)),
     ),
   );

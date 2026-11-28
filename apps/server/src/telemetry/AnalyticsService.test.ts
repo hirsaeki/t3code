@@ -183,8 +183,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = {
         T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1",
+        T3CODE_TELEMETRY_ENABLED: undefined,
         T3CODE_POSTHOG_HOST: "http://localhost",
         T3CODE_POSTHOG_KEY: "phc_test_key",
+        WSL_DISTRO_NAME: undefined,
       };
       const batches = yield* sendFor(
         0,

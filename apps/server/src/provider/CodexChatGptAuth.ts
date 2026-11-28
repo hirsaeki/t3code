@@ -593,7 +593,7 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
         ? address.port
         : yield* random.intBetween(49_152, 65_536, { halfOpen: true });
     const redirectUri = `http://127.0.0.1:${port}/auth/callback`;
-    const idTokenHint = selectedTokens?.idToken ?? options.reconnectProfile?.idTokenHint;
+    const idTokenHint = selectedTokens?.idToken;
     const codeChallenge = Base64Url.encode(
       yield* digest.digest(Digest.sha256, new TextEncoder().encode(verifier)),
     );
