@@ -34,7 +34,9 @@ const layerTracingTo = (fetchFn: typeof fetch) =>
 
 it.effect.each([false, true])("gates relay sends and preserves typed failures (%s)", (enabled) => {
   setConnectionTracesEnabled(enabled);
-  const fetchFn = vi.fn<typeof fetch>(async () => new Response(null, { status: 202 }));
+  const fetchFn = vi.fn(async (_input: unknown, _init?: RequestInit) =>
+    new Response(null, { status: 202 }),
+  );
   const layerTracing = layerTracingTo(fetchFn);
   const failure = { durationNanos: 1n };
   const layerTracedApplication = Layer.effectDiscard(

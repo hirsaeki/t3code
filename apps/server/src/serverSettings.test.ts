@@ -16,6 +16,7 @@ import {
   SecretProviderId,
   ServerSettings,
   ServerSettingsPatch,
+  type TextGeneratorConfig,
   UsageLimitSourceConfig,
   UsageLimitSourceId,
   type SimlockDeviceHostConfig,
@@ -2780,7 +2781,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         const fs = yield* FileSystem.FileSystem;
         const cursorId = ProviderInstanceId.make("cursor_work");
         const sharedId = ProviderInstanceId.make("api_and_native");
-        const apiConfig = {
+        const apiConfig: TextGeneratorConfig = {
           kind: "openaiCompatible",
           enabled: true,
           baseUrl: "https://api.example.test/v1",

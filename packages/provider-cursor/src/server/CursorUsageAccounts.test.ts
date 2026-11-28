@@ -73,11 +73,14 @@ it.effect("purges only retired account caches and never reads credentials or pri
     assert.strictEqual(yield* fs.readFileString(nativeCredentials), "native-secret");
   }).pipe(
     Effect.scoped,
-    Effect.provide(TestProviderHost.layer()),
-    Effect.provide(NodeServices.layer),
-    Effect.provideService(
-      HttpClient.HttpClient,
-      HttpClient.make(() => Effect.die("must not request private billing")),
+    Effect.provide(
+      Layer.mergeAll(
+        TestProviderHost.layer().pipe(Layer.provideMerge(NodeServices.layer)),
+        Layer.succeed(
+          HttpClient.HttpClient,
+          HttpClient.make(() => Effect.die("must not request private billing")),
+        ),
+      ),
     ),
   ),
 );

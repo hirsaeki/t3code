@@ -13,6 +13,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import "../../index.css";
+import { mergeEnvironmentSettings } from "../../hooks/useSettings";
 import type { ScopedSettingsPatch } from "./scopedSettings";
 
 type WritingStyle = typeof DEFAULT_UNIFIED_SETTINGS.sourceControlWritingStyle;
@@ -146,7 +147,10 @@ async function setup(settings?: UnifiedSettings) {
   state.updateSettings.mockImplementation((patch) => {
     state.styles = state.styles.map((style) => ({ ...style, ...patch.sourceControlWritingStyle }));
     if (state.settings) {
-      state.settings = { ...state.settings, ...applyServerSettingsPatch(state.settings, patch) };
+      state.settings = mergeEnvironmentSettings(
+        applyServerSettingsPatch(state.settings, patch),
+        state.settings,
+      );
     }
     void screen.rerender(content());
   });
@@ -187,7 +191,7 @@ describe("explicit source control model choices", () => {
       textGenerationModelSelection: apiSelection,
       sourceControlWriterModelSelection: apiSelection,
       textGenerators: {
-        api: {
+        [apiSelection.instanceId]: {
           kind: "openaiCompatible",
           baseUrl: "https://api.example/v1",
           apiKey: "",

@@ -465,6 +465,10 @@ describe("DesktopShellEnvironment", () => {
             SSL_CERT_FILE: "/cached/cert.pem",
             SSL_CERT_DIR: "/cached/certs",
             T3CODE_TELEMETRY_ENABLED: "false",
+            T3CODE_POSTHOG_HOST: "https://collector.example.com",
+            T3CODE_POSTHOG_KEY: "fork-project-key",
+            T3CODE_RELAY_TELEMETRY_ENABLED: "false",
+            T3CODE_PROVIDER_LOG_DETAILS: "false",
             SSH_AUTH_SOCK: "/stale.sock",
             NODE_OPTIONS: "--bad",
           },
@@ -493,6 +497,13 @@ describe("DesktopShellEnvironment", () => {
               if (Option.isSome(replay)) {
                 assert.equal(replay.value.environment.JAVA_HOME, "/launcher/java");
                 assert.equal(replay.value.environment.NODE_EXTRA_CA_CERTS, "/launcher/ca.pem");
+                assert.equal(
+                  replay.value.environment.T3CODE_POSTHOG_HOST,
+                  "https://collector.example.com",
+                );
+                assert.equal(replay.value.environment.T3CODE_POSTHOG_KEY, "fork-project-key");
+                assert.equal(replay.value.environment.T3CODE_RELAY_TELEMETRY_ENABLED, "false");
+                assert.equal(replay.value.environment.T3CODE_PROVIDER_LOG_DETAILS, "false");
               }
               return yield* service.awaitDiscovery;
             }),

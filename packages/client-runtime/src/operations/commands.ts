@@ -22,6 +22,7 @@ import {
   type ProjectTrackedFolder,
   type ProviderApprovalDecision,
   type ProviderInteractionMode,
+  type ProviderInstanceId,
   type ProviderUserInputAnswers,
   type RunId,
   type RuntimeMode,

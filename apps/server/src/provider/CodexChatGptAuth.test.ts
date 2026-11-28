@@ -421,14 +421,17 @@ const provision = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(
-        FetchHttpClient.layer,
-        NodeServices.layer,
-        NodePlatformCrypto.layer,
-        Layer.mock(ServerConfig.ServerConfig)({
-          mode: "desktop",
-          desktopBootstrapToken: "fixture-desktop-bootstrap",
-        }),
+      ServerConfig.layerTest(process.cwd(), { prefix: "t3-chatgpt-auth-test-" }).pipe(
+        Layer.updateService(ServerConfig.ServerConfig, (config) =>
+          ServerConfig.ServerConfig.of({
+            ...config,
+            mode: "desktop",
+            desktopBootstrapToken: "fixture-desktop-bootstrap",
+          }),
+        ),
+        Layer.provideMerge(
+          Layer.mergeAll(FetchHttpClient.layer, NodeServices.layer, NodePlatformCrypto.layer),
+        ),
       ),
     ),
   );
@@ -964,12 +967,7 @@ it.effect(
       });
       yield* harness.phase("succeeded");
       assert.strictEqual(harness.exchanges.length, 2);
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer, FetchHttpClient.layer),
-      ),
-    ),
+    }).pipe(provision),
 );
 
 it.effect(
@@ -1003,12 +1001,7 @@ it.effect(
       assert.isTrue(Option.isNone(yield* harness.auth.read));
       yield* harness.auth.controller.complete("owner", { flowId: waiting.flowId!, callbackUrl });
       yield* harness.phase("succeeded");
-    }).pipe(
-      Effect.scoped,
-      Effect.provide(
-        Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer, FetchHttpClient.layer),
-      ),
-    ),
+    }).pipe(provision),
 );
 
 it.effect("keeps simultaneous remote accounts and environments independent", () =>
@@ -1041,12 +1034,7 @@ it.effect("keeps simultaneous remote accounts and environments independent", () 
     yield* second.phase("succeeded");
     assert.strictEqual(Option.getOrThrow(yield* first.auth.read).subject, "user-test");
     assert.strictEqual(Option.getOrThrow(yield* second.auth.read).subject, "other-user");
-  }).pipe(
-    Effect.scoped,
-    Effect.provide(
-      Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer, FetchHttpClient.layer),
-    ),
-  ),
+  }).pipe(provision),
 );
 
 it.effect(
@@ -1617,10 +1605,13 @@ it.effect.each(["web", "desktop"] as const)(
         yield* local.signIn;
         yield* local.phase("succeeded");
         const before = new Map(local.bytes);
+        const config = yield* ServerConfig.ServerConfig;
         const remote = yield* makeHarnessFor(instanceId, local.bytes).pipe(
-          Effect.provide(
-            Layer.mock(ServerConfig.ServerConfig)({ mode, desktopBootstrapToken: undefined }),
-          ),
+          Effect.provideService(ServerConfig.ServerConfig, {
+            ...config,
+            mode,
+            desktopBootstrapToken: undefined,
+          }),
         );
         yield* remote.auth.controller.start("owner", Effect.void, "chatgpt");
         const failed = yield* remote.phase("failed");
@@ -1793,11 +1784,13 @@ const provideBroker = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.scoped,
     Effect.provide(
       ServerConfig.layerTest(process.cwd(), { prefix: "t3-renewal-test-" }).pipe(
-        Layer.updateService(ServerConfig.ServerConfig, (config) => ({
-          ...config,
-          mode: "desktop",
-          desktopBootstrapToken: "fixture-desktop-bootstrap",
-        })),
+        Layer.updateService(ServerConfig.ServerConfig, (config) =>
+          ServerConfig.ServerConfig.of({
+            ...config,
+            mode: "desktop",
+            desktopBootstrapToken: "fixture-desktop-bootstrap",
+          }),
+        ),
         Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer)),
       ),
     ),

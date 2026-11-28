@@ -88,7 +88,7 @@ function Wait-Retry([int] $status, [int] $attempt, [string] $retryAfter = "", [D
     $seconds = $parsed
   } elseif ($value -match '^(?:[A-Za-z]{3}, |[A-Za-z]+, |[A-Za-z]{3} [A-Za-z]{3} )') {
     $parsedDate = [DateTimeOffset]::MinValue
-    $formats = @("ddd, dd MMM yyyy HH:mm:ss 'GMT'", "dddd, dd-MMM-yy HH:mm:ss 'GMT'", "ddd MMM d HH:mm:ss yyyy", "ddd MMM  d HH:mm:ss yyyy")
+    [string[]] $formats = @("ddd, dd MMM yyyy HH:mm:ss 'GMT'", "dddd, dd-MMM-yy HH:mm:ss 'GMT'", "ddd MMM d HH:mm:ss yyyy", "ddd MMM  d HH:mm:ss yyyy")
     if ([DateTimeOffset]::TryParseExact($value, $formats, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$parsedDate)) {
       $seconds = [Math]::Max(0, [Math]::Ceiling(($parsedDate - $now).TotalSeconds))
       $next = $parsedDate.ToUniversalTime().ToString("u")
