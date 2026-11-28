@@ -16,25 +16,46 @@ const TERMINATE_GRACE_MS = 5_000;
 
 function t3Home() {
   const raw = (process.env.T3CODE_HOME || "").trim();
-  if (raw === "") return path.join(os.homedir(), ".t3");
+  if (raw === "") return path.join(os.homedir(), ".t3-fork");
   if (raw === "~") return os.homedir();
   if (raw.startsWith("~/") || raw.startsWith("~\\")) return path.join(os.homedir(), raw.slice(2));
   return path.resolve(raw);
 }
 
 const isTransient = (status) => status === 408 || status === 429 || status >= 500;
+const MAX_RETRY_WAIT_MS = 30_000;
+
+// RFC 9110: delay-seconds or HTTP-date. Never shorten the server's requested delay.
+function retryDelayMs(header, attempt, now = Date.now()) {
+  const value = (header ?? "").trim();
+  let delay = NaN;
+  if (/^\d+$/.test(value)) delay = Number(value) * 1_000;
+  else if (/^(?:[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT|[A-Za-z]+, \d{2}-[A-Za-z]{3}-\d{2} \d{2}:\d{2}:\d{2} GMT|[A-Za-z]{3} [A-Za-z]{3} [ \d]\d \d{2}:\d{2}:\d{2} \d{4})$/.test(value)) {
+    const until = Date.parse(value);
+    if (Number.isFinite(until)) delay = Math.max(0, until - now);
+  }
+  if (Number.isNaN(delay)) return 500 * 2 ** (attempt - 1);
+  if (delay > MAX_RETRY_WAIT_MS) {
+    const until = new Date(now + delay);
+    const next = Number.isFinite(until.getTime()) ? until.toISOString() : `in ${value} seconds`;
+    throw new Error(`Server requested Retry-After beyond the 30 second wait limit. Retry no earlier than ${next}.`);
+  }
+  return delay;
+}
 
 async function get(url) {
   let response;
   for (let attempt = 1; ; attempt++) {
+    response = undefined;
     try {
       response = await fetch(url);
-      if (attempt === 4 || !isTransient(response.status)) break;
-      await response.body?.cancel();
     } catch (error) {
       if (attempt === 4) throw error;
     }
-    await new Promise((resolve) => setTimeout(resolve, 500 * 2 ** (attempt - 1)));
+    if (response && (attempt === 4 || !isTransient(response.status))) break;
+    await response?.body?.cancel();
+    const delay = retryDelayMs(response?.headers.get("retry-after"), attempt);
+    await new Promise((resolve) => setTimeout(resolve, delay));
   }
   if (response.status === 404) {
     throw new Error(
@@ -64,7 +85,7 @@ async function download(url, file) {
         shown = step;
         const percent = total ? ` ${step}%` : "";
         process.stderr.write(
-          `\r\x1b[2Kt3: downloading T3 Code ${version}${percent} (${(received / 1048576).toFixed(1)} MB)`,
+          `\r\x1b[2Kt3: downloading t3-fork ${version}${percent} (${(received / 1048576).toFixed(1)} MB)`,
         );
       }
     }
@@ -78,7 +99,7 @@ async function download(url, file) {
 async function install(dir, key) {
   const archive = `t3-${version}-${key}.${process.platform === "win32" ? "zip" : "tar.gz"}`;
   const base = (
-    process.env.T3CODE_RELEASE_BASE_URL || "https://github.com/pingdotgg/t3code/releases/download"
+    process.env.T3CODE_RELEASE_BASE_URL || "https://github.com/hirsaeki/t3code/releases/download"
   ).replace(/\/+$/, "");
   const sums = await (await get(`${base}/v${version}/SHA256SUMS`)).text();
   const expected = /^([0-9a-f]{64})\s+\*?(.+)$/im;
@@ -152,7 +173,7 @@ function publish(staging, dir) {
   } catch (error) {
     if (error.code !== "EEXIST") throw error;
     throw new Error(
-      `another t3 is installing ${version}. If none is running, delete ${lock} and try again.`,
+      `another t3-fork is installing ${version}. If none is running, delete ${lock} and try again.`,
       { cause: error },
     );
   }
@@ -178,8 +199,8 @@ async function main() {
   const key = `${process.platform}-${process.arch}`;
   if (!SUPPORTED.includes(key)) {
     throw new Error(
-      `no T3 Code CLI build is available for ${key} (supported: ${SUPPORTED.join(", ")}).\n` +
-        "The desktop app is at https://github.com/pingdotgg/t3code/releases",
+      `no t3-fork CLI build is available for ${key} (supported: ${SUPPORTED.join(", ")}).\n` +
+        "The desktop app is at https://github.com/hirsaeki/t3code/releases",
     );
   }
   const dir = path.join(t3Home(), "runtime", "versions", version);
@@ -240,7 +261,7 @@ function killTree(child) {
 
 function executableError(key, detail) {
   return new Error(
-    `could not run T3 Code ${version} for ${key}: ${detail}` +
+    `could not run t3-fork ${version} for ${key}: ${detail}` +
       (process.platform === "linux"
         ? "\nThe Linux release requires glibc; musl-based systems such as Alpine are not supported. Use a glibc-based Linux environment."
         : ""),
@@ -248,7 +269,7 @@ function executableError(key, detail) {
 }
 
 function fail(error) {
-  process.stderr.write(`t3: ${error.message}\n`);
+  process.stderr.write(`t3-fork: ${error.message}\n`);
   process.exit(1);
 }
 

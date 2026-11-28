@@ -506,6 +506,8 @@ const make = Effect.gen(function* () {
               id: definition.id,
               name: definition.name,
               description: definition.description,
+              license: definition.license,
+              sourceUrl: `https://huggingface.co/${definition.id}/blob/${definition.revision}/README.md`,
               size: definition.size,
               languages: definition.languages,
               accuracy: definition.accuracy,

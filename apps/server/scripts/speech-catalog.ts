@@ -33,7 +33,6 @@ const ASR_FAMILIES = new Set([
 
 // Older clients rank and pick setup models by this flag; current clients use language recommendations.
 const RECOMMENDED = new Set([
-  "parakeet-unified-en-0.6b",
   "nemotron-3.5-asr-streaming-0.6b",
   "canary-180m-flash",
   "cohere-transcribe-03-2026",
@@ -58,6 +57,8 @@ export function generateSpeechCatalog(
       model.role !== "asr" ||
       /(?:^|[^a-z0-9])nc(?:$|[^a-z0-9])/i.test(model.license) ||
       COMMUNITY_LICENSED_MOONSHINE.test(model.id) ||
+      // The pinned converter and its NVIDIA source declare different licenses; see voice-input.md.
+      model.id === "parakeet-unified-en-0.6b" ||
       !ASR_FAMILIES.has(model.family) ||
       compareEngineVersions(model.minEngine ?? data.transcribeCpp, engineVersion) > 0
     )

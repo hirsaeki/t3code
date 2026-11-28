@@ -20,6 +20,23 @@ use an API key instead, add `META_API_KEY` to the Muse instance's environment
 variables in **Settings → Providers**. Muse gives that key priority over the
 saved login.
 
+## Native data-use settings
+
+Muse's Contributor mode lets Meta use submitted content to train models in exchange for
+more subscription usage. Subscription onboarding enables it; T3 inherits the host's native
+setting. Before your first T3 session, run Muse on that host and choose the value under
+**/settings → Model → Contributor mode**.
+
+For a T3 instance, set `MUSE_CONTRIBUTOR_MODE=0` in its environment to turn it off per
+process. For direct CLI runs, use `muse exec --contributor-mode off`. The flag takes priority.
+Saved settings are per host. Headless defaults depend on the settings file and saved choice,
+so use an explicit override when needed. Organization-managed configuration can keep it off.
+See Meta's [Contributor mode and subscription guidance](https://dev.meta.ai/docs/muse-code/subscriptions#contributor-mode).
+Additional Meta API keys are billed separately through pay-as-you-go.
+
+Review the [native-agent responsibility boundary](./install.md#native-agent-data-and-accounts)
+before connecting downstream services.
+
 ## Remote access and instances
 
 Connect from web, desktop, or mobile through [remote access](./remote-access.md).

@@ -5,6 +5,17 @@ enable it in **Settings > Providers**. See [provider setup](./install.md#provide
 T3 Code requires OpenCode 1.14.19 or newer, including when you connect an existing
 OpenCode server.
 
+## Providers, plugins, and account ownership
+
+Review the source and license of installed provider packages and plugins, and confirm the
+selected provider's authentication, data-use, and billing terms in
+[OpenCode's provider configuration](https://opencode.ai/docs/providers/). A custom endpoint or
+external OpenCode server can route requests through a different operator. Its owner manages
+that server's credentials and downstream model accounts. T3's connection password grants
+access to that server; it does not establish which model account pays for a request.
+T3's OpenCode integration does not preapprove arbitrary plugins or downstream services. See
+[native-agent data and accounts](./install.md#native-agent-data-and-accounts).
+
 ## OpenCode 2
 
 T3 Code supports OpenCode 2.0.18 and newer. It detects the version on its own, so

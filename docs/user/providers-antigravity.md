@@ -1,7 +1,8 @@
 # Antigravity
 
 T3 Code runs Google's official Antigravity ACP agent on your selected environment.
-T3 manages its own CLI installation and sign-in, separate from your terminal or IDE. Google controls
+T3 manages its own CLI installation and configuration. Google sign-in uses the CLI's native
+credential storage and can be shared with your terminal or IDE. Google controls
 which models and account access are available through this agent.
 
 ## Set up Antigravity
@@ -123,18 +124,28 @@ activity.
 
 ## Accounts and removal
 
-Add an Antigravity provider instance for each Google account in
-**Settings > Providers** on web or desktop. Each has its own sign-in; downloaded
-runtimes are shared on the environment.
+Use the default Antigravity instance for Google or Gemini Enterprise sign-in. Additional
+instances can use API keys or explicitly configured Vertex AI/ADC; they cannot use another
+native Google OAuth sign-in.
+The CLI may share one native OAuth login across configuration profiles, so T3 does not
+claim that separate profiles isolate Google accounts. Downloaded runtimes are shared.
+
+The CLI chooses its supported credential storage: the operating system's keyring when
+available, or its own fallback on headless hosts. T3 does not impersonate an SSH session
+or force credentials into files. See Google's [authentication](https://antigravity.google/docs/install)
+and [ACP authentication](https://antigravity.google/docs/ide/extensions/acp#authentication) guidance.
+After upgrading from a version that forced file storage, sign in explicitly and verify the
+selected account before continuing. Existing profile files are not copied into the keyring.
 
 | Action                    | Effect                                                            |
 | ------------------------- | ----------------------------------------------------------------- |
 | Disable                   | Stops the instance's sessions and keeps its Google sign-in.       |
-| Sign out                  | Stops the instance's sessions and removes its saved Google login. |
+| Sign out                  | Stops the instance's sessions and asks the CLI to remove its native Google login; other clients sharing it may also need to sign in again. |
 | Remove downloaded runtime | Removes the shared installation and keeps Google credentials.     |
 
 All three keep thread history and workspace files. Sending `/logout` by itself in
-a thread signs out its instance, including stopping that instance's other sessions.
+a thread stops that instance's sessions and signs out the native login, which other native
+clients may share.
 That needs a client allowed to manage providers, and it has to be your own message:
 `/logout` from an agent or a scheduled task is refused.
 Sign out, then sign in again to replace an account.
@@ -171,8 +182,8 @@ discarded when you close it.
 
 T3 does not read Antigravity's OAuth tokens or OS keyring to obtain quotas.
 
-A server restart keeps your Google sign-in. The provider shows the saved account
-until a session, a refresh, or a sign-out reports something new.
+A server restart keeps the CLI's native Google sign-in. T3 does not restore authentication
+from its status cache; it verifies access again through the native CLI.
 
 To check access and reload models, use **Refresh provider status** in web or desktop
 provider settings, or **Refresh models** in mobile thread settings. If asked to

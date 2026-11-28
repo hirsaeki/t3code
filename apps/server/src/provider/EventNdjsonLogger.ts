@@ -80,6 +80,7 @@ export interface EventNdjsonLogStore {
 }
 
 export interface EventNdjsonLogStoreOptions {
+  readonly includeDetails?: boolean;
   readonly maxBytes?: number;
   readonly maxFiles?: number;
   readonly batchWindowMs?: number;
@@ -101,6 +102,7 @@ export class EventNdjsonLogDirectoryError extends Schema.TaggedError<EventNdjson
 export type EventNdjsonLogStoreError = EventNdjsonLogDirectoryError;
 
 interface ResolvedOptions {
+  readonly includeDetails: boolean;
   readonly maxBytes: number;
   readonly maxFiles: number;
   readonly batchWindowMs: number;
@@ -294,7 +296,12 @@ const summaryFields = [
   "operation",
   "code",
   "willRetry",
-  "message",
+  "runId",
+  "callId",
+  "modelCallId",
+  "update",
+  "taskUpdate",
+  "toolCall",
   "event",
   "payload",
   "params",
@@ -304,14 +311,39 @@ const summaryFields = [
   "error",
   "turns",
   "items",
-  "content",
 ] as const;
+
+const summaryTextFields = new Set([
+  "provider",
+  "protocol",
+  "kind",
+  "providerSessionId",
+  "direction",
+  "stage",
+  "type",
+  "subtype",
+  "method",
+  "id",
+  "threadId",
+  "turnId",
+  "requestId",
+  "session_id",
+  "status",
+  "terminal_reason",
+  "stop_reason",
+  "operation",
+  "code",
+  "runId",
+  "callId",
+  "modelCallId",
+]);
 
 function summarizeProviderEvent(event: unknown): unknown {
   let remainingFields = 128;
   let remainingCharacters = 8 * 1024;
-  const summarize = (value: unknown, depth: number): unknown => {
+  const summarize = (value: unknown, depth: number, field?: string): unknown => {
     if (typeof value === "string") {
+      if (!summaryTextFields.has(field ?? "")) return { omittedCharacters: value.length };
       if (value.length > Math.min(1_024, remainingCharacters)) {
         return { omittedCharacters: value.length };
       }
@@ -328,7 +360,7 @@ function summarizeProviderEvent(event: unknown): unknown {
       const nested = Reflect.get(value, key);
       if (nested === undefined) continue;
       remainingFields -= 1;
-      summary[key] = summarize(nested, depth + 1);
+      summary[key] = summarize(nested, depth + 1, key);
     }
     return summary;
   };
@@ -370,6 +402,38 @@ export function boundProviderEventForLogging(event: unknown): unknown {
     if (fits(event, 0)) return event;
   } catch {}
   return summarizeProviderEvent(event);
+}
+
+const sensitiveDiagnosticField =
+  /(?:token|secret|password|passphrase|auth|cookie|api[-_]?key|credential|private[-_]?key|prompt|content|text|input|output|arguments|args|instructions|message|environment|^env$|url|uri|path|^headers$|^stdin$|^stdout$|^stderr$|^command$|^patch$|^diff$|^data$|^value$)/i;
+
+function redactDiagnosticText(text: string): string {
+  return text
+    .replace(/\b(?:Bearer|Basic)\s+[^\s"',;]+/gi, "[REDACTED]")
+    .replace(
+      /\b(?:sk-|sk_live_|pk_live_|rk_live_|gh[pousr]_|github_pat_|glpat-|xox[abprs]-|xapp-|npm_|hf_|AIza|AKIA|ASIA)[A-Za-z0-9_-]{8,}/g,
+      "[REDACTED]",
+    )
+    .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, "[REDACTED]")
+    .replace(/\b(?:https?|file):\/\/[^\s"']+/gi, "[REDACTED]")
+    .replace(
+      /\b(?:password|token|secret|api[_-]?key)\s*[:=]\s*[^\s,;]+/gi,
+      "[REDACTED]",
+    )
+    .replace(/\b[A-Za-z]:[\\/][^\s"']+|(?:^|\s)(?:~?\/|\\\\)[^\s"']+/g, "[REDACTED]");
+}
+
+// Apply after bounding and before serialization, so file logs and serialization warnings share it.
+function redactProviderEventForLogging(value: unknown): unknown {
+  if (typeof value === "string") return redactDiagnosticText(value);
+  if (value === null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(redactProviderEventForLogging);
+  return Object.fromEntries(
+    Object.entries(value).map(([key, nested]) => [
+      redactDiagnosticText(key),
+      sensitiveDiagnosticField.test(key) ? "[REDACTED]" : redactProviderEventForLogging(nested),
+    ]),
+  );
 }
 
 export const writeBatchedMessages = Effect.fnUntraced(function* (
@@ -481,6 +545,7 @@ async function enforceRetention(input: {
 
 function resolveOptions(options: EventNdjsonLogStoreOptions): Effect.Effect<ResolvedOptions> {
   const resolved = {
+    includeDetails: options.includeDetails ?? false,
     maxBytes: options.maxBytes ?? DEFAULT_MAX_BYTES,
     maxFiles: options.maxFiles ?? DEFAULT_MAX_FILES,
     batchWindowMs: options.batchWindowMs ?? DEFAULT_BATCH_WINDOW_MS,
@@ -742,11 +807,16 @@ export const makeEventNdjsonLogStore = Effect.fnUntraced(function* (
 
     const write = Effect.fnUntraced(function* (event: unknown, threadId: ThreadId | null) {
       if (!shouldPersistProviderEvent(stream, event)) return;
-      let payload = yield* serializeEvent(boundProviderEventForLogging(event));
+      const bounded = resolved.includeDetails
+        ? boundProviderEventForLogging(event)
+        : summarizeProviderEvent(event);
+      let payload = yield* serializeEvent(redactProviderEventForLogging(bounded));
       if (payload === undefined) return;
       // Escaping can expand strings beyond their input size.
       if (Buffer.byteLength(payload) > MAX_RECORD_CHARACTERS) {
-        payload = yield* serializeEvent(summarizeProviderEvent(event));
+        payload = yield* serializeEvent(
+          redactProviderEventForLogging(summarizeProviderEvent(event)),
+        );
         if (payload === undefined) return;
       }
 

@@ -5,6 +5,7 @@ import {
   type UsageSource,
   type UsageSummaryInput,
 } from "@t3tools/contracts";
+import { opaqueUsageFingerprint } from "./usageSourceIdentity.ts";
 
 const CURRENCY = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -61,7 +62,7 @@ export function usageSourceMessages(
     }
     let message = source.message;
     if (source.malformedRecords > 0) {
-      const { hostId, provider, resolvedHomePath, volumeId } = source.fingerprint;
+      const { hostId, provider, resolvedHomePath, volumeId } = opaqueUsageFingerprint(source.fingerprint);
       const key = JSON.stringify([hostId, provider, resolvedHomePath, volumeId]);
       malformedBySource.set(
         key,

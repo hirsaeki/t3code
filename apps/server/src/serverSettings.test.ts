@@ -12,6 +12,7 @@ import {
   type ProviderInstanceEnvironment,
   ProviderInstanceId,
   resolveProviderInstanceEnabled,
+  resolveTextGenerationSelectionEnabled,
   SecretProviderId,
   ServerSettings,
   ServerSettingsPatch,
@@ -742,7 +743,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
   );
 
   it.effect.each(["codex"])(
-    "falls back to enabled instance %s after disabling the selection",
+    "preserves the selected helper when alternate instance %s is available",
     (fallbackId) =>
       Effect.scoped(
         Effect.gen(function* () {
@@ -781,17 +782,13 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
               [writerId]: { ...providerInstances[writerId]!, enabled: false },
             },
           });
-          const fallbackSelection = {
-            instanceId: fallbackInstanceId,
-            model: DEFAULT_SERVER_SETTINGS.textGenerationModelSelection.model,
-          };
-          assert.deepEqual(next.textGenerationModelSelection, fallbackSelection);
+          assert.deepEqual(next.textGenerationModelSelection, selection);
           assert.deepEqual(
             (yield* serverSettings.getSettings).textGenerationModelSelection,
-            fallbackSelection,
+            selection,
           );
           const change = Option.getOrUndefined(yield* Stream.runHead(changes));
-          assert.deepEqual(change?.textGenerationModelSelection, fallbackSelection);
+          assert.deepEqual(change?.textGenerationModelSelection, selection);
 
           const persisted = yield* fileSystem
             .readFileString(serverConfig.settingsPath)
@@ -806,7 +803,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       ).pipe(Effect.provide(layerServerSettings())),
   );
 
-  it.effect("skips explicitly disabled default instances when choosing a fallback", () =>
+  it.effect("does not change the helper destination when its default instance is disabled", () =>
     Effect.gen(function* () {
       const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
       const next = yield* serverSettings.updateSettings({
@@ -819,13 +816,11 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         },
       });
 
-      assert.equal(next.textGenerationModelSelection.instanceId, "claudeAgent");
-      assert.equal(next.textGenerationModelSelection.model, "claude-haiku-5-5");
+      assert.deepEqual(next.textGenerationModelSelection, DEFAULT_SERVER_SETTINGS.textGenerationModelSelection);
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
-  // A backend behind a custom model may refuse the built-in default.
-  it.effect("falls back to the thread default when it is a custom model on that instance", () =>
+  it.effect("does not substitute a thread default for the configured helper destination", () =>
     Effect.gen(function* () {
       const serverSettings = yield* ServerSettingsModule.ServerSettingsService;
       const claude = ProviderInstanceId.make("claudeAgent");
@@ -849,16 +844,12 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
           options: [{ id: "thinking", value: false }],
         },
       });
-      assert.deepEqual(custom.textGenerationModelSelection, {
-        instanceId: claude,
-        model: "z-ai/glm-5.3-flash",
-        options: [{ id: "thinking", value: false }],
-      });
+      assert.deepEqual(custom.textGenerationModelSelection, DEFAULT_SERVER_SETTINGS.textGenerationModelSelection);
 
       const builtIn = yield* serverSettings.updateSettings({
         defaultModelSelection: { instanceId: claude, model: "claude-fable-5-1" },
       });
-      assert.equal(builtIn.textGenerationModelSelection.model, "claude-haiku-5-5");
+      assert.deepEqual(builtIn.textGenerationModelSelection, DEFAULT_SERVER_SETTINGS.textGenerationModelSelection);
     }).pipe(Effect.provide(layerServerSettings())),
   );
 
@@ -899,7 +890,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         assert.deepEqual(next.sourceControlWriterModelSelection, sourceControlWriterModelSelection);
         assert.deepEqual(
           ServerSettingsModule.resolveSourceControlWriterModelSelection(next, undefined, null),
-          next.textGenerationModelSelection,
+          sourceControlWriterModelSelection,
         );
         assert.deepEqual(
           (yield* serverSettings.getSettings).sourceControlWriterModelSelection,
@@ -2779,6 +2770,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         const config = yield* ServerConfig.ServerConfig;
         const fs = yield* FileSystem.FileSystem;
         const cursorId = ProviderInstanceId.make("cursor_work");
+        const sharedId = ProviderInstanceId.make("api_and_native");
+        const apiConfig = {
+          kind: "openaiCompatible",
+          enabled: true,
+          baseUrl: "https://api.example.test/v1",
+          apiKey: "",
+        };
+        const writerSelection = { instanceId: cursorId, model: "auto" };
+        const reviewSelection = { instanceId: ProviderInstanceId.make("codex"), model: "auto" };
         yield* fs.writeFileString(
           config.settingsPath,
           JSON.stringify({
@@ -2786,16 +2786,33 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
               [cursorId]: { driver: cursor, enabled: true },
               // A default instance id is no proof of its driver.
               codex: { driver: cursor, enabled: true },
+              [sharedId]: { driver: codex, enabled: true },
             },
+            textGenerators: { [sharedId]: apiConfig },
             textGenerationModelSelection: { instanceId: cursorId, model: "auto" },
+            sourceControlWriterModelSelection: writerSelection,
+            reviewGuideModelSelection: reviewSelection,
           }),
         );
 
         const settings = yield* service.getSettings;
         // Never deleted: the instance stays for its threads, and the registry shows it unavailable.
         assert.equal(settings.providerInstances[cursorId]?.driver, cursor);
-        // Built-in text generation does not fall back onto a disallowed driver either.
-        assert.equal(settings.textGenerationModelSelection.instanceId, "claudeAgent");
+        // Preserve intent: the execution gate reports the disallowed destination.
+        assert.equal(settings.textGenerationModelSelection.instanceId, cursorId);
+        assert.deepEqual(settings.sourceControlWriterModelSelection, writerSelection);
+        assert.deepEqual(settings.reviewGuideModelSelection, reviewSelection);
+        assert.deepEqual(
+          ServerSettingsModule.resolveSourceControlWriterModelSelection(settings, [], null),
+          writerSelection,
+        );
+        assert.deepEqual(
+          ServerSettingsModule.resolveReviewGuideModelSelection(settings, [], null),
+          reviewSelection,
+        );
+        assert.deepEqual(settings.textGenerators[sharedId], { ...apiConfig, enabled: false });
+        assert.isTrue(resolveProviderInstanceEnabled(settings.providerInstances[sharedId]!));
+        assert.isFalse(resolveTextGenerationSelectionEnabled(settings, null, sharedId));
 
         const rejected = yield* service
           .updateProviderInstance({
@@ -2833,6 +2850,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         });
         yield* service.updateProviderInstance({ operation: "remove", instanceId: cursorId });
         assert.isUndefined((yield* service.getSettings).providerInstances[cursorId]);
+        const persisted = yield* decodeServerSettingsJson(
+          yield* fs.readFileString(config.settingsPath),
+        );
+        assert.isTrue(persisted.textGenerators[sharedId]?.enabled);
       }).pipe(Effect.provide(layerServerSettings(policy))),
     );
 

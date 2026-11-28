@@ -66,6 +66,12 @@ revocation and ceilings hold, not what a full-scope session can do once issued.
 9. **Filesystem writes escaping workspace path rules.** Reads are separate:
    `filesystem:read` intentionally covers the whole OS account.
 
+Guest message execution additionally requires an explicit owner action approving API charges on
+one named provider instance. The server refuses subscription or unknown authentication, rechecks
+queued/recovery turns, and prevents guest steering into another run. This billing boundary covers
+attributed guest requests; an owner-authored request or a separately invoked helper remains the
+owner's action. Changing accounts does not erase the thread's shared history.
+
 ## Intended, not vulnerabilities
 
 - A full-scope session gives a shell. Leaking its token is serious, but the bug

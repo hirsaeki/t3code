@@ -30,14 +30,8 @@ export const kiroClient = defineProviderClient({
     },
   ],
   icon: {
-    viewBox: "0 0 1200 1200",
-    fill: { light: "#9046FF", dark: "#9046FF" },
-    paths: [
-      // The ghost is a hole in the tile, so a monochrome icon still shows it.
-      { d: `${TILE}${GHOST}${LEFT_EYE}${RIGHT_EYE}`, fillRule: "evenodd" },
-      { d: GHOST, fill: white },
-      { d: LEFT_EYE, fill: black },
-      { d: RIGHT_EYE, fill: black },
-    ],
+    viewBox: "0 0 24 24",
+    fill: { light: "#171717", dark: "#e5e5e5" },
+    paths: [{ d: "M4 5h16v14H4zM7 8v8h10V8z", fillRule: "evenodd" }],
   },
 });

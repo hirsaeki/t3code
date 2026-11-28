@@ -12,6 +12,8 @@ import {
   ContextHandoffId,
   ContextTransferId,
   GitCommandError,
+  GuestMessageId,
+  type GuestMessageAttribution,
   MessageId,
   NodeId,
   ProviderSessionId,
@@ -83,6 +85,7 @@ import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
+import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderTurnStart from "./ProviderTurnStartService.ts";
 import * as RunExecutionService from "./RunExecutionService.ts";
 import * as ProviderUsageAnalytics from "../telemetry/ProviderUsageAnalytics.ts";
@@ -235,6 +238,7 @@ function startWithMissingWorktree(
           },
         }),
         Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({}),
+        ProviderAdapterRegistry.layerFromAdapters([]),
         Layer.mock(ProviderAuthService.ProviderAuthService)({
           tryHandlePromptCommand: () => Effect.succeed(false),
         }),
@@ -473,6 +477,8 @@ it.each([
 
 function makeLocalCommandHarness(input: {
   readonly text: string;
+  readonly guest?: GuestMessageAttribution;
+  readonly guestExecutionAllowed?: boolean;
   readonly manualContinuation?: boolean;
   readonly nativeResumeUnsupported?: boolean;
   readonly steeringRestart?: boolean;
@@ -587,6 +593,9 @@ function makeLocalCommandHarness(input: {
     nodeId: rootNodeId,
     role: "user",
     text: input.text,
+    ...(input.guest === undefined
+      ? {}
+      : { context: { version: 1 as const, records: [], guest: input.guest } }),
     attachments: [],
     streaming: false,
     createdBy: input.createdBy ?? "user",
@@ -1434,6 +1443,9 @@ function makeLocalCommandHarness(input: {
             ),
         }),
         Layer.mock(ProviderAuthService.ProviderAuthService)({ tryHandlePromptCommand }),
+        Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
+          canExecuteGuestRequest: () => Effect.succeed(input.guestExecutionAllowed === true),
+        }),
         Layer.mock(RunExecutionService.RunExecutionServiceV2)({
           startRootRun,
           forkBaseline: () => Effect.succeed(Effect.void),
@@ -3590,3 +3602,66 @@ effectIt.effect("rejects citation expansion before opening a provider session", 
     expect(harness.projection().messages[0]?.text).toBe(text);
   }),
 );
+
+it.each([
+  { approvedFor: undefined, allowed: true },
+  { approvedFor: "different-api-account", allowed: true },
+  { approvedFor: "codex-personal", allowed: false },
+])("refuses queued guest execution after consent or auth changes (%j)", async ({ approvedFor, allowed }) => {
+  const harness = makeLocalCommandHarness({
+    text: "Message from guest Sam, sent by the owner: review this change",
+    guest: {
+      guestMessageId: GuestMessageId.make("guest-billing-start"), name: "Sam", text: "Review this change",
+      ...(approvedFor === undefined ? {} : { apiBillingProviderInstanceId: ProviderInstanceId.make(approvedFor) }),
+    },
+    guestExecutionAllowed: allowed,
+  });
+  await Effect.runPromise(harness.start);
+  expect(harness.open).not.toHaveBeenCalled();
+  expect(harness.startRootRun).not.toHaveBeenCalled();
+  expect(harness.projection().runs.find((run) => run.id === RunId.make("run-native-account-command"))?.status).toBe("failed");
+  expect(harness.events.some((event) => event.type === "turn-item.updated" && event.payload.type === "error" && event.payload.title === "Guest request cannot use this account")).toBe(true);
+});
+
+it("rechecks the original guest approval for automatic recovery messages", async () => {
+  const harness = makeLocalCommandHarness({ text: "Continue", guestExecutionAllowed: false });
+  const projection = harness.projection();
+  const current = projection.runs[0]!;
+  const originalId = RunId.make("original-guest-run");
+  const originalMessageId = MessageId.make("original-guest-message");
+  harness.setProjection({
+    ...projection,
+    runs: [
+      { ...current, id: originalId, ordinal: 1, status: "failed", userMessageId: originalMessageId },
+      { ...current, restartContinuationOfRunId: originalId },
+    ],
+    messages: [
+      ...projection.messages,
+      {
+        ...projection.messages[0]!, id: originalMessageId, runId: originalId,
+        context: { version: 1, records: [], guest: {
+          guestMessageId: GuestMessageId.make("original-guest"), name: "Sam", text: "Review this change",
+          apiBillingProviderInstanceId: harness.newInstanceId,
+        } },
+      },
+    ],
+  });
+  await Effect.runPromise(harness.start);
+  expect(harness.open).not.toHaveBeenCalled();
+  expect(harness.startRootRun).not.toHaveBeenCalled();
+  expect(harness.projection().runs.find((run) => run.id === current.id)?.status).toBe("failed");
+});
+
+it("starts an explicitly approved guest request on a verified API account", async () => {
+  const harness = makeLocalCommandHarness({
+    text: "Message from guest Sam, sent by the owner: review this change",
+    guest: {
+      guestMessageId: GuestMessageId.make("approved-guest"), name: "Sam", text: "Review this change",
+      apiBillingProviderInstanceId: ProviderInstanceId.make("codex-personal"),
+    },
+    guestExecutionAllowed: true,
+    sideChat: { contextRun: "current" },
+  });
+  await Effect.runPromise(harness.start);
+  expect(harness.startTurn).toHaveBeenCalledTimes(1);
+});

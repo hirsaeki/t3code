@@ -1,6 +1,36 @@
 {
   "customNotices": [
     {
+      "name": "T3 Code source (including t3-fork modifications)",
+      "license": "MIT",
+      "sourceUrl": "https://github.com/hirsaeki/t3code",
+      "noticeFile": "LICENSE"
+    },
+    {
+      "name": "Agent Client Protocol generated schemas",
+      "license": "Apache-2.0",
+      "version": "schema-v1.21.0 / schema-v2.0.0-alpha.3",
+      "sourceUrl": "https://github.com/agentclientprotocol/agent-client-protocol/tree/schema-v1.21.0",
+      "generatedNotices": [
+        {
+          "licenseId": "Apache-2.0",
+          "preamble": [
+            "Generated and adapted from the Agent Client Protocol schema releases schema-v1.21.0 and schema-v2.0.0-alpha.3. Local generator: packages/effect-acp/scripts/generate.ts. This notice preserves the upstream license for those derived protocol definitions."
+          ]
+        }
+      ]
+    },
+    {
+      "name": "OpenAI Codex app-server generated protocol",
+      "license": "Apache-2.0",
+      "version": "687a119f0fcaace47e1f1abcc77cec6c813fd6da",
+      "sourceUrl": "https://github.com/openai/codex/tree/687a119f0fcaace47e1f1abcc77cec6c813fd6da",
+      "noticeFiles": [
+        "scripts/licenses/codex-protocol.LICENSE",
+        "scripts/licenses/codex-protocol.NOTICE"
+      ]
+    },
+    {
       "name": "Cursor SDK integration",
       "version": "1.5.0",
       "bundles": ["desktop", "server"],
@@ -264,6 +294,126 @@
     }
   ],
   "packageOverrides": [
+    {
+      "name": "@cursor/sdk",
+      "version": "1.5.0",
+      "redistributionReview": {
+        "sourceUrl": "https://cursor.com/docs/sdk/typescript#single-file-bundles-and-compiled-executables",
+        "rationale": "Reviewed 2026-11-28 for the documented unmodified SDK integration in this application, including required platform helpers. Cursor documents embedded in-product agents and compiled applications. Preserve all proprietary notices and require the end user's own account; this is not permission to sublicense or sell the SDK separately."
+      }
+    },
+    {
+      "name": "@cursor/sdk-linux-x64",
+      "version": "1.5.0",
+      "redistributionReview": {
+        "sourceUrl": "https://cursor.com/docs/sdk/typescript#single-file-bundles-and-compiled-executables",
+        "rationale": "Reviewed 2026-11-28 for the documented unmodified SDK integration in this application, including required platform helpers. Cursor documents embedded in-product agents and compiled applications. Preserve all proprietary notices and require the end user's own account; this is not permission to sublicense or sell the SDK separately."
+      }
+    },
+    {
+      "name": "@cursor/sdk-win32-x64",
+      "version": "1.5.0",
+      "redistributionReview": {
+        "sourceUrl": "https://cursor.com/docs/sdk/typescript#single-file-bundles-and-compiled-executables",
+        "rationale": "Reviewed 2026-11-28 for the documented unmodified SDK integration in this application, including required platform helpers. Cursor documents embedded in-product agents and compiled applications. Preserve all proprietary notices and require the end user's own account; this is not permission to sublicense or sell the SDK separately."
+      }
+    },
+    {
+      "name": "@cursor/sdk-darwin-x64",
+      "version": "1.5.0",
+      "redistributionReview": {
+        "sourceUrl": "https://cursor.com/docs/sdk/typescript#single-file-bundles-and-compiled-executables",
+        "rationale": "Reviewed 2026-11-28 for the documented unmodified SDK integration in this application, including required platform helpers. Cursor documents embedded in-product agents and compiled applications. Preserve all proprietary notices and require the end user's own account; this is not permission to sublicense or sell the SDK separately."
+      }
+    },
+    {
+      "name": "@cursor/sdk-linux-arm64",
+      "version": "1.5.0",
+      "redistributionReview": {
+        "sourceUrl": "https://cursor.com/docs/sdk/typescript#single-file-bundles-and-compiled-executables",
+        "rationale": "Reviewed 2026-11-28 for the documented unmodified SDK integration in this application, including required platform helpers. Cursor documents embedded in-product agents and compiled applications. Preserve all proprietary notices and require the end user's own account; this is not permission to sublicense or sell the SDK separately."
+      }
+    },
+    {
+      "name": "@cursor/sdk-darwin-arm64",
+      "version": "1.5.0",
+      "redistributionReview": {
+        "sourceUrl": "https://cursor.com/docs/sdk/typescript#single-file-bundles-and-compiled-executables",
+        "rationale": "Reviewed 2026-11-28 for the documented unmodified SDK integration in this application, including required platform helpers. Cursor documents embedded in-product agents and compiled applications. Preserve all proprietary notices and require the end user's own account; this is not permission to sublicense or sell the SDK separately."
+      }
+    },
+    {
+      "name": "@anthropic-ai/claude-agent-sdk",
+      "version": "0.3.321",
+      "redistributionReview": {
+        "sourceUrl": "https://code.claude.com/docs/en/legal-and-compliance#can-customers-offer-claude-code-in-their-products",
+        "rationale": "Reviewed 2026-11-28 for unmodified SDK integration under Anthropic Commercial Terms and the Agent SDK documentation. Preserve the published binary and its authentication methods; users provide their own API or supported cloud credentials and are billed directly. No resale, credential intermediation or standalone relicensing."
+      }
+    },
+    {
+      "name": "@anthropic-ai/claude-agent-sdk-linux-x64",
+      "version": "0.3.321",
+      "redistributionReview": {
+        "sourceUrl": "https://code.claude.com/docs/en/legal-and-compliance#can-customers-offer-claude-code-in-their-products",
+        "rationale": "Reviewed 2026-11-28 for unmodified SDK integration under Anthropic Commercial Terms and the Agent SDK documentation. Preserve the published binary and its authentication methods; users provide their own API or supported cloud credentials and are billed directly. No resale, credential intermediation or standalone relicensing."
+      }
+    },
+    {
+      "name": "@anthropic-ai/claude-agent-sdk-win32-x64",
+      "version": "0.3.321",
+      "redistributionReview": {
+        "sourceUrl": "https://code.claude.com/docs/en/legal-and-compliance#can-customers-offer-claude-code-in-their-products",
+        "rationale": "Reviewed 2026-11-28 for unmodified SDK integration under Anthropic Commercial Terms and the Agent SDK documentation. Preserve the published binary and its authentication methods; users provide their own API or supported cloud credentials and are billed directly. No resale, credential intermediation or standalone relicensing."
+      }
+    },
+    {
+      "name": "@anthropic-ai/claude-agent-sdk-darwin-x64",
+      "version": "0.3.321",
+      "redistributionReview": {
+        "sourceUrl": "https://code.claude.com/docs/en/legal-and-compliance#can-customers-offer-claude-code-in-their-products",
+        "rationale": "Reviewed 2026-11-28 for unmodified SDK integration under Anthropic Commercial Terms and the Agent SDK documentation. Preserve the published binary and its authentication methods; users provide their own API or supported cloud credentials and are billed directly. No resale, credential intermediation or standalone relicensing."
+      }
+    },
+    {
+      "name": "@anthropic-ai/claude-agent-sdk-linux-arm64",
+      "version": "0.3.321",
+      "redistributionReview": {
+        "sourceUrl": "https://code.claude.com/docs/en/legal-and-compliance#can-customers-offer-claude-code-in-their-products",
+        "rationale": "Reviewed 2026-11-28 for unmodified SDK integration under Anthropic Commercial Terms and the Agent SDK documentation. Preserve the published binary and its authentication methods; users provide their own API or supported cloud credentials and are billed directly. No resale, credential intermediation or standalone relicensing."
+      }
+    },
+    {
+      "name": "@anthropic-ai/claude-agent-sdk-win32-arm64",
+      "version": "0.3.321",
+      "redistributionReview": {
+        "sourceUrl": "https://code.claude.com/docs/en/legal-and-compliance#can-customers-offer-claude-code-in-their-products",
+        "rationale": "Reviewed 2026-11-28 for unmodified SDK integration under Anthropic Commercial Terms and the Agent SDK documentation. Preserve the published binary and its authentication methods; users provide their own API or supported cloud credentials and are billed directly. No resale, credential intermediation or standalone relicensing."
+      }
+    },
+    {
+      "name": "@anthropic-ai/claude-agent-sdk-darwin-arm64",
+      "version": "0.3.321",
+      "redistributionReview": {
+        "sourceUrl": "https://code.claude.com/docs/en/legal-and-compliance#can-customers-offer-claude-code-in-their-products",
+        "rationale": "Reviewed 2026-11-28 for unmodified SDK integration under Anthropic Commercial Terms and the Agent SDK documentation. Preserve the published binary and its authentication methods; users provide their own API or supported cloud credentials and are billed directly. No resale, credential intermediation or standalone relicensing."
+      }
+    },
+    {
+      "name": "@anthropic-ai/claude-agent-sdk-linux-x64-musl",
+      "version": "0.3.321",
+      "redistributionReview": {
+        "sourceUrl": "https://code.claude.com/docs/en/legal-and-compliance#can-customers-offer-claude-code-in-their-products",
+        "rationale": "Reviewed 2026-11-28 for unmodified SDK integration under Anthropic Commercial Terms and the Agent SDK documentation. Preserve the published binary and its authentication methods; users provide their own API or supported cloud credentials and are billed directly. No resale, credential intermediation or standalone relicensing."
+      }
+    },
+    {
+      "name": "@anthropic-ai/claude-agent-sdk-linux-arm64-musl",
+      "version": "0.3.321",
+      "redistributionReview": {
+        "sourceUrl": "https://code.claude.com/docs/en/legal-and-compliance#can-customers-offer-claude-code-in-their-products",
+        "rationale": "Reviewed 2026-11-28 for unmodified SDK integration under Anthropic Commercial Terms and the Agent SDK documentation. Preserve the published binary and its authentication methods; users provide their own API or supported cloud credentials and are billed directly. No resale, credential intermediation or standalone relicensing."
+      }
+    },
     {
       "name": "entities",
       "version": "8.1.0",

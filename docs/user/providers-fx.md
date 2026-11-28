@@ -2,6 +2,15 @@
 
 T3 Code can run [fx](https://fx.sh). fx uses the login on the machine that runs the T3 Code server.
 
+## Backend ownership and data use
+
+Check the selected backend's account, endpoint, data-use terms, and billing before starting a
+thread. fx's own source license does not grant rights to another provider's account or service.
+Use the supported sign-in methods in [fx's authentication documentation](https://fx.sh/docs),
+and review any wrapper or custom endpoint separately. T3 displays the models fx reports; that
+listing does not preapprove downstream integrations. See
+[native-agent data and accounts](./install.md#native-agent-data-and-accounts).
+
 ## Set up fx
 
 1. Install fx on that machine:

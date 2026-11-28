@@ -37,6 +37,7 @@ const isUnsupportedSync = (error: PlatformError.PlatformError) => {
 export const writeFileStringAtomically = (input: {
   readonly filePath: string;
   readonly contents: string | Iterable<string>;
+  readonly tempPrefix?: string;
 }) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -51,7 +52,7 @@ export const writeFileStringAtomically = (input: {
       const tempDirectory = yield* Effect.acquireRelease(
         fs.makeTempDirectory({
           directory: targetDirectory,
-          prefix: "t3-write-",
+          prefix: input.tempPrefix ?? "t3-write-",
         }),
         (directory) => fs.remove(directory, { recursive: true }).pipe(Effect.ignore({ log: true })),
       );

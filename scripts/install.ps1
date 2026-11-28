@@ -1,14 +1,14 @@
-# Installs the T3 Code CLI from a GitHub Release archive on Windows. Needs
+# Installs the t3-fork CLI from a GitHub Release archive on Windows. Needs
 # only PowerShell 5.1+; no Node, npm, or compiler.
 #
-#   irm https://t3.codes/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/hirsaeki/t3code/main/scripts/install.ps1 | iex
 #
 # Environment:
 #   T3CODE_CHANNEL           release train to follow: stable, nightly, or preview
 #                            (default: stable; preview is a maintainers' test train)
 #   T3CODE_VERSION           exact version to install (overrides T3CODE_CHANNEL)
-#   T3CODE_HOME              T3 home directory (default: ~\.t3)
-#   T3CODE_INSTALL_BIN_DIR   where t3.exe is linked (default: ~\.local\bin)
+#   T3CODE_HOME              T3 home directory (default: ~\.t3-fork)
+#   T3CODE_INSTALL_BIN_DIR   where t3-fork.cmd is written (default: ~\.local\bin)
 #   T3CODE_RELEASE_BASE_URL  mirror for releases/download (default: GitHub)
 #
 # The archive is unpacked into $T3CODE_HOME\runtime\versions\<version>, the
@@ -16,9 +16,9 @@
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$repo = "pingdotgg/t3code"
+$repo = "hirsaeki/t3code"
 $baseUrl = if ($env:T3CODE_RELEASE_BASE_URL) { $env:T3CODE_RELEASE_BASE_URL.TrimEnd("/") } else { "https://github.com/$repo/releases/download" }
-$t3Home = if ($env:T3CODE_HOME) { $env:T3CODE_HOME } else { Join-Path $HOME ".t3" }
+$t3Home = if ($env:T3CODE_HOME) { $env:T3CODE_HOME } else { Join-Path $HOME ".t3-fork" }
 $binDir = if ($env:T3CODE_INSTALL_BIN_DIR) { $env:T3CODE_INSTALL_BIN_DIR } else { Join-Path $HOME ".local\bin" }
 # Absolute, so PATH never gets a folder that changes with the working directory.
 $binDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($binDir)
@@ -64,17 +64,52 @@ function Draw-Download([long] $bytes, [long] $total) {
     [Console]::Error.Write("`r$esc[2K" + $line.Substring(0, [Math]::Min($line.Length, $columns - 1)))
   }
 }
-# Waits 1, 2, then 4 s before retrying a 408, 429, 5xx, or network error (status 0).
-# Retry-After is ignored so a throttled GitHub cannot stall the install for minutes.
-function Wait-Retry([int] $status, [int] $attempt) {
-  if ($attempt -ge 4 -or ($status -ge 400 -and $status -lt 500 -and $status -ne 408 -and $status -ne 429)) { return $false }
-  Start-Sleep -Seconds ([Math]::Pow(2, $attempt - 1))
+function Get-RetryAfter($response) {
+  if ($null -eq $response) { return "" }
+  if ($response.Headers.PSObject.Methods["TryGetValues"]) {
+    $values = $null
+    if ($response.Headers.TryGetValues("Retry-After", [ref]$values)) { return [string](@($values)[0]) }
+    return ""
+  }
+  return [string]$response.Headers["Retry-After"]
+}
+# RFC 9110 delay-seconds/HTTP-date; four attempts, at most 30 s per wait.
+# A longer server delay stops with its next retry time instead of retrying early.
+function Wait-Retry([int] $status, [int] $attempt, [string] $retryAfter = "", [DateTimeOffset] $now = [DateTimeOffset]::UtcNow) {
+  if ($attempt -ge 4 -or ($status -ne 0 -and $status -ne 408 -and $status -ne 429 -and $status -lt 500)) { return $false }
+  $seconds = [Math]::Pow(2, $attempt - 1)
+  $value = $retryAfter.Trim()
+  $next = $null
+  if ($value -match '^\d+$') {
+    $parsed = 0.0
+    if (-not [double]::TryParse($value, [Globalization.NumberStyles]::None, [Globalization.CultureInfo]::InvariantCulture, [ref]$parsed)) {
+      throw "Retry-After exceeds the 30 second wait limit; retry no earlier than $value seconds from now."
+    }
+    $seconds = $parsed
+  } elseif ($value -match '^(?:[A-Za-z]{3}, |[A-Za-z]+, |[A-Za-z]{3} [A-Za-z]{3} )') {
+    $parsedDate = [DateTimeOffset]::MinValue
+    $formats = @("ddd, dd MMM yyyy HH:mm:ss 'GMT'", "dddd, dd-MMM-yy HH:mm:ss 'GMT'", "ddd MMM d HH:mm:ss yyyy", "ddd MMM  d HH:mm:ss yyyy")
+    if ([DateTimeOffset]::TryParseExact($value, $formats, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$parsedDate)) {
+      $seconds = [Math]::Max(0, [Math]::Ceiling(($parsedDate - $now).TotalSeconds))
+      $next = $parsedDate.ToUniversalTime().ToString("u")
+    }
+  }
+  if ($seconds -gt 30) {
+    if (-not $next) {
+      $next = if ($seconds -lt 100000000000) { $now.AddSeconds($seconds).ToString("u") } else { "$value seconds from now" }
+    }
+    throw "Retry-After exceeds the 30 second wait limit; retry no earlier than $next."
+  }
+  Start-Sleep -Seconds $seconds
   return $true
 }
 function Invoke-Retrying([scriptblock] $request) {
   for ($attempt = 1; ; $attempt++) {
     try { return & $request }
-    catch { if (-not (Wait-Retry ([int]$_.Exception.Response.StatusCode) $attempt)) { throw } }
+    catch {
+      $response = $_.Exception.Response
+      if (-not (Wait-Retry ([int]$response.StatusCode) $attempt (Get-RetryAfter $response))) { throw }
+    }
   }
 }
 function Fetch([string] $uri, [string] $destination, [switch] $progress) {
@@ -90,7 +125,7 @@ function Fetch([string] $uri, [string] $destination, [switch] $progress) {
     for ($attempt = 1; ; $attempt++) {
       try { $response = $client.GetAsync($uri, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead).GetAwaiter().GetResult() }
       catch { if (Wait-Retry 0 $attempt) { continue } throw }
-      if ($response.IsSuccessStatusCode -or -not (Wait-Retry ([int]$response.StatusCode) $attempt)) { break }
+      if ($response.IsSuccessStatusCode -or -not (Wait-Retry ([int]$response.StatusCode) $attempt (Get-RetryAfter $response))) { break }
       $response.Dispose()
     }
     $response.EnsureSuccessStatusCode() | Out-Null
@@ -118,21 +153,7 @@ function Fetch([string] $uri, [string] $destination, [switch] $progress) {
   }
 }
 if ($interactive) {
-  # Block characters are constructed so this file also loads correctly in PowerShell 5.1.
-  $mark = @(
-    "########## ######## ",
-    "    ###       _##^  ",
-    "    ###       ####_ ",
-    "    ###    _     ###",
-    "    ###    #######^ "
-  )
-  [Console]::Error.WriteLine()
-  for ($i = 0; $i -lt $mark.Length; $i++) {
-    $row = $mark[$i].Replace('#', [char]0x2588).Replace('^', [char]0x2580).Replace('_', [char]0x2584)
-    $label = if ($i -eq 1) { "     ${bold}T3 Code$reset" } elseif ($i -eq 2) { "     ${muted}CLI installer$reset" } else { "" }
-    [Console]::Error.WriteLine("  $bold$row$reset$label")
-  }
-  [Console]::Error.WriteLine()
+  [Console]::Error.WriteLine("`n  ${bold}t3-fork$reset  CLI installer`n")
 }
 Step "Finding your release..."
 
@@ -170,7 +191,7 @@ if (-not $version) {
   $version = $tag.Substring(1)
 }
 if ($version -match '-preview\.') {
-  Write-Warning "t3 $version is a preview build. Preview builds are cut by maintainers from unreleased branches to exercise the release pipeline. They can be broken, receive no fixes, and are never offered as updates. Set T3CODE_CHANNEL=stable (the default) for a supported build."
+  Write-Warning "t3-fork $version is a preview build. Preview builds are cut by maintainers from unreleased branches to exercise the release pipeline. They can be broken, receive no fixes, and are never offered as updates. Set T3CODE_CHANNEL=stable (the default) for a supported build."
   if ($channel -ne "preview" -and -not $env:T3CODE_VERSION) {
     Fail "refusing a preview build that was not explicitly requested"
   }
@@ -190,14 +211,14 @@ if ((Test-Path $marker) -and ((Get-Content $marker -Raw).Trim() -eq $version)) {
   New-Item -ItemType Directory -Path $staging | Out-Null
   try {
     if ($interactive) { [Console]::Error.Write("`r$esc[2K") }
-    [Console]::Error.WriteLine("  ${muted}Installing$reset T3 Code $bold$version$reset`n")
+    [Console]::Error.WriteLine("  ${muted}Installing$reset t3-fork $bold$version$reset`n")
     Step "Downloading..."
     try {
       Fetch "$baseUrl/v$version/SHA256SUMS" (Join-Path $staging "SHA256SUMS")
     } catch {
       $status = $_.Exception.Response.StatusCode.value__
       if ($status -eq 404) {
-        Fail "t3 $version has no release archive for win32-$arch; releases before the self-contained CLI can only be installed with 'npm install -g t3@$version'"
+        Fail "t3-fork $version has no release archive for win32-$arch; releases before the self-contained CLI can only be installed with 'npm install -g t3-fork@$version'"
       }
       throw
     }
@@ -211,7 +232,7 @@ if ((Test-Path $marker) -and ((Get-Content $marker -Raw).Trim() -eq $version)) {
     $actual = (Get-FileHash -Algorithm SHA256 (Join-Path $staging $archive)).Hash.ToLowerInvariant()
     if ($actual -ne $expected) { Fail "checksum mismatch for $archive" }
 
-    Step "Extracting T3 Code..."
+    Step "Extracting t3-fork..."
     # The archive module reads the global preference, not the caller's local scope.
     $savedProgress = $global:ProgressPreference
     try {
@@ -233,9 +254,9 @@ if ((Test-Path $marker) -and ((Get-Content $marker -Raw).Trim() -eq $version)) {
   }
 }
 
-Step "Setting up the t3 command..."
+Step "Setting up the t3-fork command..."
 New-Item -ItemType Directory -Force -Path $binDir | Out-Null
-$shim = Join-Path $binDir "t3.cmd"
+$shim = Join-Path $binDir "t3-fork.cmd"
 # Replace only a shim that runs a version in this home; never the desktop app's or another t3.
 if (Test-Path -LiteralPath $shim) {
   $existingTarget = ""
@@ -250,7 +271,7 @@ if (Test-Path -LiteralPath $shim) {
   $owned = $existingTarget.StartsWith($ownedPrefix, [System.StringComparison]::OrdinalIgnoreCase) -and
     ($existingTarget.Substring($ownedPrefix.Length) -match '^[^\\/]+\\t3\.exe$')
   if (-not $owned) {
-    Fail "another t3 is already at $shim. Remove it and run this again, or run $(Join-Path $targetDir 't3.exe') directly."
+    Fail "another t3-fork is already at $shim. Remove it and run this again, or run $(Join-Path $targetDir 't3.exe') directly."
   }
 }
 # UTF-8 without a BOM: cmd.exe reads the shim as-is, and ASCII would corrupt
@@ -263,7 +284,7 @@ if (-not ((Test-Path $launchers) -and ((Get-Content $launchers) -contains $shimP
   [System.IO.File]::AppendAllText($launchers, "$shimPath`r`n", (New-Object System.Text.UTF8Encoding $false))
 }
 if ($interactive) { [Console]::Error.Write("`r$esc[2K") }
-[Console]::Error.WriteLine("  ${green}Installed T3 Code $version$reset`n")
+[Console]::Error.WriteLine("  ${green}Installed t3-fork $version$reset`n")
 if ($binDir.Contains(";")) {
   # PATH would split the folder at the `;`, so name the command in full instead.
   Write-Host "  Run ${bold}& '$($shim.Replace("'", "''"))'$reset to get started.`n"
@@ -274,12 +295,12 @@ if ($binDir.Contains(";")) {
   # Last, so it never shadows another t3.
   if ($added) { $env:Path = "$env:Path;$binDir" }
   # A t3 earlier on PATH runs instead, so name this one in full.
-  $first = Get-Command t3 -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  $first = Get-Command t3-fork -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
   if ($first -and [System.IO.Path]::GetFullPath($first.Source) -ne [System.IO.Path]::GetFullPath($shimPath)) {
-    Write-Host "  Another t3 at $($first.Source) runs first, so run ${bold}& '$($shim.Replace("'", "''"))'$reset to use this one.`n"
+    Write-Host "  Another t3-fork at $($first.Source) runs first, so run ${bold}& '$($shim.Replace("'", "''"))'$reset to use this one.`n"
   } elseif ($added) {
-    Write-Host "  Run ${bold}t3$reset to get started. For new windows, add $binDir to your PATH.`n"
+    Write-Host "  Run ${bold}t3-fork$reset to get started. For new windows, add $binDir to your PATH.`n"
   } else {
-    Write-Host "  Run ${bold}t3$reset to use T3 Code here, or ${bold}t3 up$reset to use it from your other devices.`n"
+    Write-Host "  Run ${bold}t3-fork$reset to use t3-fork here, or ${bold}t3-fork up$reset to use it from your other devices.`n"
   }
 }

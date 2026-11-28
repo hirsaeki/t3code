@@ -250,6 +250,28 @@ For provider-specific setup and accounts, see [Codex](./providers-codex.md),
 [Pi](./providers-pi.md), [Muse Code](./providers-muse.md), [fx](./providers-fx.md), and
 [ACP Registry agents](./providers-acp.md).
 
+### Native-agent data and accounts
+
+Before adding an agent, check the executable or package source, its license for the version you
+install, the account it will use, and who bills the selected model. ACP agents, Pi extensions,
+fx backends, and OpenCode providers can connect services beyond the agent itself. A provider
+appearing in T3 or the ACP Registry does not mean T3 has approved every downstream integration.
+
+| Integration | Where to review the connection |
+| ----------- | ------------------------------ |
+| [ACP Registry or local command](./providers-acp.md) | Open the agent's **Source** and **Docs**, review its own license and sign-in methods, then confirm the model service's data-use and billing terms. A wrapper and its underlying provider may have different maintainers. |
+| [Pi](./providers-pi.md) | Check Pi's configured provider and installed extensions/packages, including their source and licenses. The selected provider or gateway determines the account, data policy, and charges. |
+| [fx](./providers-fx.md) | Check the selected backend, its login, endpoint, and billing terms in native fx settings. A custom compatible endpoint is operated by its configured owner. |
+| [OpenCode](./providers-opencode.md) | Check its providers, plugins, and server operator. An external server controls its own credentials and model connections. |
+| [Muse Code](./providers-muse.md#native-data-use-settings) | Check native Contributor mode on the environment before your first session. |
+
+T3 applies its project/provider allowlist and registry integrity checks, while native agents
+manage their own downstream connections and accounts. Download integrity confirms that an
+artifact matches its declared checksum; it does not certify its license, authentication terms,
+or data practices. Keep native account configuration with the agent and use documented sign-in
+or explicitly configured API keys. Adding a provider does not turn a consumer login into a
+general-purpose credential for unrelated services.
+
 ### Provider check timeouts
 
 If a provider works in its CLI but T3 Code reports a timeout while checking it,
@@ -299,3 +321,18 @@ installation, update checks, and shutdown limits keep their existing behavior.
 - [Running in the background](./background-service.md): keep a host available.
 - [Updating T3 Code](./updating.md): update the app and connected servers.
 - [Managed policy](./managed-policy.md): configure T3 Code for everyone on a machine.
+
+### Release server throttling
+
+The shell, PowerShell, and npm installers honor HTTP `Retry-After` on transient
+responses (including 429 and 503), in seconds or HTTP-date form. They make at most
+four attempts and wait no more than 30 seconds for each retry. If the server asks
+for longer, installation stops and shows when to retry; it never shortens the
+server's delay. A missing or malformed header uses the installer's short bounded
+backoff. Checksum validation and atomic installation still apply after a retry.
+
+See [RFC 9110, Retry-After](https://www.rfc-editor.org/rfc/rfc9110.html#name-retry-after)
+for the response header format. The fork downloads releases from
+[hirsaeki/t3code](https://github.com/hirsaeki/t3code/releases), installs the public
+`t3-fork` command, and uses `~/.t3-fork` by default. `T3CODE_HOME` remains an explicit
+location override; archive executables keep the internal `t3` filename.

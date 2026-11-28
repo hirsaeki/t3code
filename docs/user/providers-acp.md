@@ -26,7 +26,11 @@ provider instance's environment overrides to use ACP v1.
 4. Confirm the name and instance ID, then complete the agent's sign-in step.
 
 Search only shows agents that can run on the connected server. Registry agents are third-party
-code; review an agent's source and license before adding it.
+code; review an agent's source and license before adding it. Use its **Source** and **Docs**
+links to identify the actual maintainer, supported authentication, model endpoint, and billing
+account. The registry's license covers the registry itself, not every listed agent or service.
+Neither registry inclusion nor a successful checksum is approval of unknown downstream
+integrations. See [native-agent data and accounts](./install.md#native-agent-data-and-accounts).
 
 ## Add a local command
 

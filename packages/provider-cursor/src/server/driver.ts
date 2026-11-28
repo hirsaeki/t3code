@@ -255,10 +255,7 @@ export const CursorDriver: ProviderDriver<
                 Effect.flatMap((allowed) =>
                   !allowed
                     ? Effect.succeed(snapshot)
-                    : readCursorUsageLimits(effectiveConfig, {
-                        ...processEnv,
-                        CURSOR_API_KEY: apiKey,
-                      }).pipe(Effect.map((usageLimits) => ({ ...snapshot, usageLimits }))),
+                    : readCursorUsageLimits().pipe(Effect.map((usageLimits) => ({ ...snapshot, usageLimits }))),
                 ),
               ),
           ),

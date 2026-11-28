@@ -18,6 +18,7 @@ it("offers the full eligible catalog through one canonical registry", () => {
     expect(getSpeechModel(`handy-computer/${id}-gguf`)).toBeDefined();
   }
   for (const id of [
+    "parakeet-unified-en-0.6b",
     "canary-1b",
     "granite-speech-5.0-470m-turboctc-nc",
     "lang-id-voxlingua107-ecapa",

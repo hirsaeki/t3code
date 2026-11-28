@@ -9,11 +9,8 @@ export const openCodeClient = defineProviderClient({
   acpRegistryAgentIds: ["opencode", "opencode-v2"],
   settingsSchema: OpenCodeSettings,
   icon: {
-    viewBox: "0 0 32 40",
-    fill: { light: "#211E1E", dark: "#F1ECEC" },
-    paths: [
-      { d: "M24 32H8V16H24V32Z", fill: { light: "#CFCECD", dark: "#4B4646" } },
-      { d: "M24 8H8V32H24V8ZM32 40H0V0H32V40Z" },
-    ],
+    viewBox: "0 0 24 24",
+    fill: { light: "#171717", dark: "#e5e5e5" },
+    paths: [{ d: "M4 5h16v14H4zM7 8v8h10V8z", fillRule: "evenodd" }],
   },
 });

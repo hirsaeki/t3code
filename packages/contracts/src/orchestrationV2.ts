@@ -1884,9 +1884,9 @@ const OrchestrationV2LinkRequestFields = {
 } as const;
 
 /**
- * A report the user asked the agent to send to the T3 team, shown for approval. Send stores and
- * sends exactly `preview`, with `conversationTrace` as its trace if the user included the
- * conversation. Once answered, the card keeps only what was sent.
+ * A report the user asked the agent to send to the configured collector, shown for approval.
+ * Send stores and sends exactly `preview`, with `conversationTrace` as its trace if the user
+ * included the conversation. Once answered, the card keeps only what was sent.
  */
 const OrchestrationV2FeedbackRequestFields = {
   type: Schema.Literal("feedback_request"),
@@ -3599,6 +3599,8 @@ export const OrchestrationV2Command = Schema.Union([
     notification: Schema.optional(OrchestrationV2Notification),
     /** Sends this pending guest message; the server uses the guest's text, not `text`. */
     guestMessageId: Schema.optional(GuestMessageId),
+    /** Explicit owner approval after displaying this provider as the API billing destination. */
+    guestApiBillingApprovedFor: Schema.optional(ProviderInstanceId),
     ...OrchestrationV2CreationFields,
     scheduledTaskId: Schema.optional(ScheduledTaskId),
     senderThreadId: Schema.optional(ThreadId),

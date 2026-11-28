@@ -148,7 +148,7 @@ describe("resolveProjectSettings", () => {
     },
   );
 
-  it("moves text generation off an instance the project turned off", () => {
+  it("preserves text generation on an instance the project turned off", () => {
     const codex = ProviderInstanceId.make("codex");
     const settings = {
       ...DEFAULT_SERVER_SETTINGS,
@@ -159,13 +159,13 @@ describe("resolveProjectSettings", () => {
     };
     expect(
       resolveProjectSettings(settings, projectId).settings.textGenerationModelSelection.instanceId,
-    ).toBe(ProviderInstanceId.make("claudeAgent"));
+    ).toBe(codex);
     expect(
       resolveProjectSettings(settings, otherProjectId).settings.textGenerationModelSelection,
     ).toEqual(settings.textGenerationModelSelection);
   });
 
-  it("falls back to a configured instance when every built-in one is off for the project", () => {
+  it("does not use an alternate instance when the selected project provider is off", () => {
     const codex = ProviderInstanceId.make("codex");
     const codexWork = ProviderInstanceId.make("codex_work");
     const settings = {
@@ -183,7 +183,7 @@ describe("resolveProjectSettings", () => {
     };
     expect(
       resolveProjectSettings(settings, projectId).settings.textGenerationModelSelection.instanceId,
-    ).toBe(codexWork);
+    ).toBe(codex);
   });
 });
 

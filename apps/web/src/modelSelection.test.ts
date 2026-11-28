@@ -1,6 +1,5 @@
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
-  DEFAULT_TEXT_GENERATION_MODEL,
   DEFAULT_SERVER_SETTINGS,
   ProjectId,
   ProviderDriverKind,
@@ -19,7 +18,6 @@ import { getComposerProviderState } from "./components/chat/composerProviderStat
 import { resolveComposerProviderSelection } from "./components/ChatView.logic";
 import {
   deriveProviderInstanceEntries,
-  NO_PROVIDER_MODEL_SELECTION,
   providerInstanceEntriesFor,
 } from "./providerInstances";
 import {
@@ -962,7 +960,7 @@ describe("instance-scoped model selection", () => {
     expect(state.selectedModel).toBe(kimiModel);
   });
 
-  it("self-heals a persisted selection pointing at a text-generation-incapable instance", () => {
+  it("preserves a persisted selection pointing at an incapable helper instance", () => {
     const providers = [
       provider({
         provider: ProviderDriverKind.make("acpRegistry"),
@@ -984,10 +982,10 @@ describe("instance-scoped model selection", () => {
     };
 
     expect(resolveAppModelSelectionState(settings, providers).instanceId).toBe(
-      ProviderInstanceId.make("codex"),
+      ProviderInstanceId.make("acp_gemini"),
     );
   });
-  it("falls back to the text generation default, not the chat default, for a removed model", () => {
+  it("keeps a removed helper model until the user explicitly replaces it", () => {
     const codex = provider({ instanceId: "codex", models: ["gpt-6-astra", "gpt-6-luna"] });
     const providers = [
       { ...codex, models: codex.models.map((m, i) => (i === 0 ? { ...m, isDefault: true } : m)) },
@@ -1000,12 +998,10 @@ describe("instance-scoped model selection", () => {
       ),
     };
 
-    expect(resolveAppModelSelectionState(settings, providers).model).toBe(
-      DEFAULT_TEXT_GENERATION_MODEL,
-    );
+    expect(resolveAppModelSelectionState(settings, providers).model).toBe("gpt-5.6-luna");
   });
 
-  it("does not select a provider that cannot generate system text", () => {
+  it("never substitutes another provider for an incapable helper selection", () => {
     const instanceId = ProviderInstanceId.make("antigravity");
     const unsupported = {
       ...provider({
@@ -1022,11 +1018,9 @@ describe("instance-scoped model selection", () => {
     };
 
     expect(resolveAppModelSelectionState(settings, [unsupported, supported])).toEqual(
-      createModelSelection(supported.instanceId, "gpt-5.6-sol"),
+      settings.textGenerationModelSelection,
     );
-    expect(resolveAppModelSelectionState(settings, [unsupported])).toEqual(
-      NO_PROVIDER_MODEL_SELECTION,
-    );
+    expect(resolveAppModelSelectionState(settings, [unsupported])).toEqual(settings.textGenerationModelSelection);
   });
 
   it("excludes customized extension models while preserving unknown custom and thread models", () => {
@@ -1065,7 +1059,7 @@ describe("instance-scoped model selection", () => {
         ?.map((option) => option.slug),
     ).toEqual(["default", "unknown/model"]);
     expect(resolveAppModelSelectionState(settings, supported)).toEqual(
-      createModelSelection(pi.instanceId, "default"),
+      settings.textGenerationModelSelection,
     );
     expect(
       resolveAppModelSelectionState(

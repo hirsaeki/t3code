@@ -53,6 +53,8 @@ const readyModels = vi.hoisted(() => new Set(["test-model", "fallback-model"]));
 const modelDefinitions = vi.hoisted(() => [
   {
     id: "test-model",
+    revision: "a".repeat(40),
+    license: "MIT",
     name: "test",
     description: "test",
     size: 4,
@@ -70,6 +72,8 @@ const modelDefinitions = vi.hoisted(() => [
   },
   {
     id: "fallback-model",
+    revision: "b".repeat(40),
+    license: "MIT",
     name: "fallback",
     description: "fallback",
     size: 8,
@@ -994,5 +998,20 @@ it.effect("does not restart a stream cancelled while native finalization is pend
     expect(Result.isFailure(yield* Fiber.join(request))).toBe(true);
     expect(loadNative).toHaveBeenCalledOnce();
     expect(native.reset).toHaveBeenCalledOnce();
+  }).pipe(Effect.provide(layer)),
+);
+
+
+it.effect("discloses pinned model sources and license identifiers before download", () =>
+  Effect.gen(function* () {
+    const speech = yield* SpeechService.SpeechService;
+    const result = yield* speech.models(false);
+    expect(result.models).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        id: "test-model",
+        license: "MIT",
+        sourceUrl: `https://huggingface.co/test-model/blob/${"a".repeat(40)}/README.md`,
+      }),
+    ]));
   }).pipe(Effect.provide(layer)),
 );

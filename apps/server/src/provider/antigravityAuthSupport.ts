@@ -122,7 +122,18 @@ export function antigravityAuthLabel(authMethod: AntigravityAuthMethod): string 
   }
 }
 
-export function antigravityAuthConfigIssue(auth: AntigravityAuthConfig): string | null {
+export function antigravityAuthConfigIssue(
+  auth: AntigravityAuthConfig,
+  instanceId?: ProviderInstanceId,
+): string | null {
+  // Native OAuth storage can be shared across profiles; only the default instance may use it.
+  if (
+    instanceId !== undefined &&
+    instanceId !== "antigravity" &&
+    antigravityAuthUsesBrowser(auth.authMethod)
+  ) {
+    return "Google sign-in is supported only on the default Antigravity instance. Native OAuth credentials may be shared with your terminal and IDE; use a Gemini API key for another instance.";
+  }
   switch (auth.authMethod) {
     case "oauth-personal":
       return null;
@@ -227,13 +238,7 @@ function antigravityEnvironment(
     baseEnv.SSL_CERT_DIR === undefined
       ? { SSL_CERT_FILE: profile.caBundlePath }
       : {}),
-    // The 1.5 CLI ignores AGY_ACP_FORCE_FILE_STORAGE and keeps Google sign-ins in one OS keyring
-    // entry for every profile, unless it believes it runs over SSH. Sign-in then uses `--login`.
-    ...(auth.authMethod === "oauth-personal"
-      ? { SSH_CONNECTION: baseEnv.SSH_CONNECTION || "127.0.0.1 0 127.0.0.1 0" }
-      : {}),
     GEMINI_HOME: profile.geminiHome,
-    AGY_ACP_FORCE_FILE_STORAGE: "1",
     // agy's troubleshooting docs specify "true"; the interactive CLI keeps self-updating with "1".
     AGY_CLI_DISABLE_AUTO_UPDATE: "true",
     BROWSER: profile.browserCommand,
@@ -260,7 +265,7 @@ const antigravityUserConfigFiles = [
   ["config", "skills.json"],
 ] as const;
 
-/** Private GEMINI_HOME isolates credentials/hooks/MCP; link global skills and rules from the real ~/.gemini. */
+/** The profile separates configuration, not native OAuth storage; share the user's skills and rules. */
 const linkAntigravityUserConfig = Effect.fn("linkAntigravityUserConfig")(function* (input: {
   readonly profileDirectory: string;
   readonly userHome: string;

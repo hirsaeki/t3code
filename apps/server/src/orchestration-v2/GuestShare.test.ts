@@ -7,6 +7,8 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  RunId,
+  type OrchestrationV2Command,
   ThreadId,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
@@ -32,16 +34,23 @@ const adapter = {
   openSession: () => Effect.die("No provider process needed for guest shares"),
 } as ProviderAdapter.ProviderAdapterV2["Service"];
 const layerDatabase = SqlitePersistence.layerMemory;
-const layerTest = Layer.mergeAll(
+const makeLayerTest = (allowed = true) =>
+  Layer.mergeAll(
   layerDatabase,
   ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
   EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
   ProviderReplayHarness.layerWithRegistry(
     { name: "guest-share" },
-    ProviderAdapterRegistry.layerFromAdapters([adapter]),
+    Layer.succeed(ProviderAdapterRegistry.ProviderAdapterRegistryV2, {
+      get: () => Effect.succeed(adapter),
+      list: () => Effect.succeed([instanceId]),
+      canExecuteGuestRequest: () => Effect.succeed(allowed),
+    }),
     { databaseLayer: layerDatabase, runEffectWorker: false },
   ),
 );
+
+const layerTest = makeLayerTest();
 
 const threadId = ThreadId.make("thread:guest-share");
 const shareId = GuestShareId.make("share:one");
@@ -81,7 +90,9 @@ const sendGuestMessage = (orchestrator: Orchestrator.OrchestratorV2["Service"], 
     threadId,
     messageId: MessageId.make(id),
     guestMessageId,
+    guestApiBillingApprovedFor: instanceId,
     text: "ignored: the server sends the guest's own text",
+    titleSeed: "Review me",
     attachments: [],
     dispatchMode: { type: "defer_start" },
     createdBy: "user",
@@ -127,6 +138,12 @@ it.effect("redeems a guest link once and sends each guest message once, with its
     assert.equal((yield* projections.getThreadShell(threadId))?.pendingGuestMessageCount, 1);
 
     yield* sendGuestMessage(orchestrator, "send-1");
+    const outbox = yield* EffectOutbox.EffectOutboxV2;
+    assert.isFalse(
+      (yield* outbox.listByCommandId(CommandId.make("send-1"))).some(
+        (effect) => effect.request.type === "thread-title.generate",
+      ),
+    );
     const projection = yield* projections.getThreadProjection(threadId);
     assert.deepEqual(
       projection.thread.guestShare?.messages.map((message) => message.status),
@@ -142,6 +159,7 @@ it.effect("redeems a guest link once and sends each guest message once, with its
       name: "Sam",
       text: "Why not keep the old cache?",
       shareId,
+      apiBillingProviderInstanceId: instanceId,
     });
     assert.lengthOf(projection.runs, 1);
     assert.equal((yield* projections.getThreadShell(threadId))?.pendingGuestMessageCount, 0);
@@ -235,6 +253,7 @@ it.effect("keeps a queued guest message unchanged when the owner tries to edit i
       threadId,
       messageId: MessageId.make("send-queued"),
       guestMessageId,
+      guestApiBillingApprovedFor: instanceId,
       text: "",
       attachments: [],
       dispatchMode: { type: "queue_after_active" },
@@ -245,6 +264,15 @@ it.effect("keeps a queued guest message unchanged when the owner tries to edit i
       (run) => run.status === "queued",
     );
     assert.isDefined(queued);
+    const promotion = yield* Effect.exit(orchestrator.dispatch({
+      type: "queued-message.promote-to-steer",
+      commandId: CommandId.make("guest-steer"),
+      threadId,
+      queuedRunId: queued.id,
+      targetRunId: RunId.make("active-run"),
+    }));
+    assert.isTrue(Exit.isFailure(promotion));
+    assert.include(JSON.stringify(promotion), "Guest requests must start as separate turns");
 
     const edit = orchestrator.dispatch({
       type: "queued-run.edit",
@@ -297,6 +325,7 @@ it.effect("shows a guest message as dismissed when the owner cancels its queued 
       threadId,
       messageId: MessageId.make("send-queued"),
       guestMessageId,
+      guestApiBillingApprovedFor: instanceId,
       text: "",
       attachments: [],
       dispatchMode: { type: "queue_after_active" },
@@ -353,4 +382,65 @@ it.effect("brings a settled thread back when its guest sends a request", () =>
     assert.isNull(thread.settledOverride);
     assert.isNull(thread.settledAt);
   }).pipe(Effect.provide(layerTest)),
+);
+
+const setupPendingGuestMessage = Effect.gen(function* () {
+  const orchestrator = yield* setup;
+  yield* orchestrator.dispatch({
+    type: "thread.guest-share.redeem",
+    commandId: CommandId.make("redeem-billing"),
+    threadId,
+    shareId,
+    guestName: "Sam",
+  });
+  yield* orchestrator.dispatch({
+    type: "thread.guest-message.submit",
+    commandId: CommandId.make("submit-billing"),
+    threadId,
+    shareId,
+    guestMessageId,
+    text: "Review this change",
+  });
+  return orchestrator;
+});
+
+it.effect.each([
+  { approval: undefined, mode: "defer_start" },
+  { approval: ProviderInstanceId.make("different-account"), mode: "defer_start" },
+  { approval: instanceId, mode: "steer_active" },
+  { approval: instanceId, mode: "restart_active" },
+] as const)("refuses unapproved or steering guest requests (%j)", ({ approval, mode }) =>
+  Effect.gen(function* () {
+    const orchestrator = yield* setupPendingGuestMessage;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    const command: Extract<OrchestrationV2Command, { readonly type: "message.dispatch" }> = {
+      type: "message.dispatch",
+      commandId: CommandId.make("unapproved-guest-send"),
+      threadId,
+      messageId: MessageId.make("unapproved-guest-send"),
+      guestMessageId,
+      ...(approval === undefined ? {} : { guestApiBillingApprovedFor: approval }),
+      text: "",
+      attachments: [],
+      createdBy: "user",
+      creationSource: "web",
+      dispatchMode: mode === "defer_start"
+        ? { type: mode }
+        : { type: mode, targetRunId: RunId.make("active-run") },
+    };
+    assert.isTrue(Exit.isFailure(yield* Effect.exit(orchestrator.dispatch(command))));
+    const projection = yield* projections.getThreadProjection(threadId);
+    assert.lengthOf(projection.runs, 0);
+    assert.equal(projection.thread.guestShare?.messages[0]?.status, "pending");
+  }).pipe(Effect.provide(layerTest)),
+);
+
+it.effect("keeps a guest request pending when the provider cannot prove API billing", () =>
+  Effect.gen(function* () {
+    const orchestrator = yield* setupPendingGuestMessage;
+    const projections = yield* ProjectionStore.ProjectionStoreV2;
+    assert.isTrue(Exit.isFailure(yield* Effect.exit(sendGuestMessage(orchestrator, "blocked-auth"))));
+    assert.equal((yield* projections.getThread(threadId)).guestShare?.messages[0]?.status, "pending");
+    assert.lengthOf((yield* projections.getThreadProjection(threadId)).runs, 0);
+  }).pipe(Effect.provide(makeLayerTest(false))),
 );

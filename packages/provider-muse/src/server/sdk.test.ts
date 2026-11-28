@@ -6,6 +6,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { spawnMspConnection, type MspHandshake, type SpawnedMspConnection } from "@muse-code/sdk";
 import { it } from "@effect/vitest";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -83,6 +84,27 @@ describe("Muse SDK host", () => {
       expect(read).not.toHaveBeenCalled();
       expect(Object.keys(source)).toContain(key);
     },
+  );
+
+  it.each([undefined, "0", "1"])("preserves the native Contributor mode choice %s", (mode) => {
+    const source = mode === undefined ? {} : { MUSE_CONTRIBUTOR_MODE: mode };
+    const environment = makeMuseEnvironment(source);
+    expect(environment.MUSE_CONTRIBUTOR_MODE).toBe(mode);
+    expect(Object.hasOwn(environment, "MUSE_CONTRIBUTOR_MODE")).toBe(mode !== undefined);
+    expect(source).toEqual(mode === undefined ? {} : { MUSE_CONTRIBUTOR_MODE: mode });
+  });
+
+  it.effect("lets the instance explicitly turn off inherited Contributor mode", () =>
+    Effect.gen(function* () {
+      const environment = yield* mergeProviderInstanceEnvironment(
+        [{ name: "MUSE_CONTRIBUTOR_MODE", value: "0", sensitive: false }],
+        makeMuseEnvironment({ MUSE_CONTRIBUTOR_MODE: "1" }),
+      );
+      expect(environment.MUSE_CONTRIBUTOR_MODE).toBe("0");
+    }).pipe(
+      Effect.provideService(HostProcess.HomeDirectory, "/synthetic/home"),
+      Effect.provideService(HostProcess.Platform, "linux"),
+    ),
   );
 
   it("selects full access explicitly and keeps other runtime modes sandboxed", async () => {

@@ -10,6 +10,7 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
+import { opaqueUsageIdentifier } from "./usageSourceIdentity.ts";
 import { isModelCostUnknown, mergeUsage, type EnvironmentUsage } from "./usageMerge.ts";
 
 const decodeSummary = Schema.decodeUnknownSync(UsageSummary);
@@ -117,12 +118,19 @@ describe("mergeUsage", () => {
     expect(merged.duplicateSources).toHaveLength(1);
   });
 
-  it("counts a shared transcript directory once", () => {
+  it("counts a shared transcript directory once across legacy and opaque source identities", () => {
     const shared = { provider: "claude" as const, hostId: "mac", homePath: "/home/theo/.claude" };
     const merged = mergeUsage(
       [
         environment("env-a", summary([bucket()], [shared])),
-        environment("env-b", summary([bucket()], [shared])),
+        environment("env-b", summary(
+          [bucket({ sourcePath: opaqueUsageIdentifier(shared.homePath) })],
+          [{ ...shared,
+            hostId: opaqueUsageIdentifier(shared.hostId),
+            homePath: opaqueUsageIdentifier(shared.homePath),
+            volumeId: opaqueUsageIdentifier(`vol-${shared.hostId}`),
+          }],
+        )),
       ],
       USAGE_CONTRACT_VERSION,
     );

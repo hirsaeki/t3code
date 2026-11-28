@@ -15,7 +15,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import * as Fiber from "effect/Fiber";
 import * as Deferred from "effect/Deferred";
 import { subscribeChatGptHandoff } from "./CodexChatGptHandoff.ts";
 import { FetchHttpClient, HttpClient, HttpClientResponse } from "effect/http";
@@ -422,7 +421,7 @@ const provision = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   effect.pipe(
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(FetchHttpClient.layer, NodeServices.layer, NodePlatformCrypto.layer),
+      Layer.mergeAll(FetchHttpClient.layer, NodeServices.layer, NodePlatformCrypto.layer, Layer.mock(ServerConfig.ServerConfig)({ mode: "desktop", desktopBootstrapToken: "fixture-desktop-bootstrap" })),
     ),
   );
 it.effect(
@@ -602,7 +601,7 @@ it.effect(
           "state",
         ]);
         assert.strictEqual(first.searchParams.get("client_id"), "dynamic_agent_client");
-        assert.strictEqual(first.searchParams.get("agent_name_hint"), "T3 Code");
+        assert.strictEqual(first.searchParams.get("agent_name_hint"), "t3-fork");
         assert.strictEqual(first.searchParams.get("response_type"), "code");
         assert.strictEqual(
           first.searchParams.get("scope"),
@@ -1548,181 +1547,64 @@ it.effect(
     ),
 );
 
-it.effect("primary completes OAuth and destination imports and owns the refresh session", () =>
-  provision(
-    Effect.gen(function* () {
-      const h = yield* makeHarness;
-      const destination = yield* h.destination;
-      const before = h.bytes.size;
-      const waiting = yield* Deferred.make<{ authorizationUrl: string | null }>();
-      const transferred = yield* h.handoff(null).pipe(
-        Stream.tap((state) =>
-          state.phase === "auth" && state.state.phase === "waiting"
-            ? Deferred.succeed(waiting, state.state)
-            : Effect.void,
-        ),
-        Stream.filter((state) => state.phase === "finished"),
-        Stream.runHead,
-        Effect.map(Option.getOrThrow),
-        Effect.forkChild,
-      );
-      yield* h.finishCallback(yield* Deferred.await(waiting));
-      const result = yield* Fiber.join(transferred);
-      assert.strictEqual(result.phase, "finished");
-      if (result.phase !== "finished") return;
-      assert.strictEqual(h.bytes.size, before);
-      assert.isTrue(Option.isNone(yield* h.auth.read));
-      let stopped = false;
-      const imported = yield* destination.auth.controller.importProfile!(
-        result.profile,
-        Effect.sync(() => {
-          stopped = true;
-        }),
-      );
-      assert.isTrue(stopped);
-      assert.strictEqual(imported.phase, "succeeded");
-      assert.deepStrictEqual(
-        h.analyticsEvents.map(({ event }) => event),
-        [
-          "chatgpt.auth.started",
-          "chatgpt.auth.completed",
-          "chatgpt.transfer.started",
-          "chatgpt.transfer.completed",
-        ],
-      );
-      assert.isTrue(
-        h.analyticsEvents.every(({ properties }) => properties?.flow === "primary_handoff"),
-      );
-      assert.strictEqual(h.analyticsEvents[1]?.properties?.outcome, "succeeded");
-      assert.strictEqual(h.analyticsEvents[3]?.properties?.outcome, "succeeded");
-      assert.notProperty(h.analyticsEvents[1]?.properties ?? {}, "connectedAccountCount");
-      assert.strictEqual(h.analyticsEvents[1]?.properties?.intent, "different_account");
-      assert.strictEqual(h.analyticsEvents[3]?.properties?.connectedAccountCount, 1);
-      assert.strictEqual(h.analyticsEvents[3]?.properties?.savedConnectionCount, 1);
-      const saved = Option.getOrThrow(yield* destination.auth.read);
-      assert.strictEqual(saved.clientId, result.profile.registration.clientId);
-      assert.strictEqual(saved.refreshToken, "initial-refresh");
-      const reconnect = yield* destination.auth.controller.reconnectProfile!("chatgpt");
-      assert.strictEqual(reconnect?.idTokenHint, result.profile.credentials.idToken);
-      assert.isFalse("refreshToken" in reconnect!);
-      const store = yield* ProviderCredentialStore.make("codex-chatgpt", instanceId).pipe(
-        Effect.provideService(
-          ServerSecretStore.ServerSecretStore,
-          ServerSecretStore.ServerSecretStore.of({
-            get: (name) => Effect.sync(() => Option.fromUndefinedOr(destination.bytes.get(name))),
-            set: (name, value) =>
-              Effect.sync(() => {
-                destination.bytes.set(name, value);
-              }),
-            remove: () => Effect.void,
-            create: () => Effect.die("unused"),
-            getOrCreateRandom: () => Effect.die("unused"),
-          }),
-        ),
-      );
-      yield* store.set(new TextEncoder().encode(JSON.stringify({ ...saved, expiresAt: 0 })));
-      yield* destination.auth.access;
-      assert.strictEqual(
-        h.exchanges.filter((entry) => entry.get("grant_type") === "authorization_code").length,
-        1,
-      );
-      assert.strictEqual(
-        h.exchanges.filter((entry) => entry.get("grant_type") === "refresh_token").length,
-        1,
-      );
-    }),
-  ),
+it.effect("remote handoff fails before OAuth, storage writes, or credential export", () =>
+  provision(Effect.gen(function* () {
+    const h = yield* makeHarness;
+    const before = new Map(h.bytes);
+    for (const profile of [null, { clientId: "oaiapp_test", subject: "fixture", email: "fixture@example.test", idTokenHint: "fixture-hint" }]) {
+      const error = yield* h.handoff(profile).pipe(Stream.runDrain, Effect.flip);
+      assert.include(error.detail, "disabled");
+    }
+    assert.deepEqual(h.bytes, before);
+    assert.deepEqual(h.authorizationRequests, []);
+    assert.deepEqual(h.exchanges, []);
+  })),
 );
 
-it.effect("transferred profiles reject mismatched identities without overwriting credentials", () =>
-  provision(
-    Effect.gen(function* () {
-      const h = yield* makeHarness;
-      yield* h.signIn;
-      yield* h.phase("succeeded");
-      const profile = yield* h.auth.exportProfile;
-      const destination = yield* h.destination;
-      yield* destination.auth.controller.importProfile!(profile, Effect.void);
-      const original = Option.getOrThrow(yield* destination.auth.read);
-      for (const credentials of [
-        { ...profile.credentials, subject: "wrong-user" },
-        { ...profile.credentials, clientId: "oaiapp_wrong" },
-        { ...profile.credentials, idToken: "not-a-jwt" },
-        { ...profile.credentials, scopes: ["openid"] },
-        { ...profile.credentials, expiresAt: 0 },
-      ]) {
-        const result = yield* destination.auth.controller.importProfile!(
-          { ...profile, credentials },
-          Effect.void,
-        ).pipe(Effect.result);
-        assert.strictEqual(result._tag, "Failure");
-        assert.deepEqual(Option.getOrThrow(yield* destination.auth.read), original);
-      }
-    }),
-  ),
+it.effect("credential imports never write secrets or stop sessions, even for a matching profile", () =>
+  provision(Effect.gen(function* () {
+    const h = yield* makeHarness;
+    yield* h.signIn;
+    yield* h.phase("succeeded");
+    const saved = Option.getOrThrow(yield* h.auth.read);
+    const destination = yield* h.destination;
+    const before = new Map(destination.bytes);
+    let stopped = false;
+    const error = yield* destination.auth.controller.importProfile!(
+      {
+        registration: { clientId: saved.clientId, subject: saved.subject, email: saved.email },
+        credentials: { ...saved, idToken: saved.idToken!, issuer: saved.issuer! },
+      },
+      Effect.sync(() => { stopped = true; }),
+    ).pipe(Effect.flip);
+    assert.include(error.detail, "disabled");
+    assert.isFalse(stopped);
+    assert.deepEqual(destination.bytes, before);
+    assert.isTrue(Option.isNone(yield* destination.auth.read));
+  })),
 );
 
-it.effect("primary handoff reuses the selected registration and ID token hint", () =>
-  provision(
-    Effect.gen(function* () {
-      const h = yield* makeHarness;
-      yield* h.signIn;
-      yield* h.phase("succeeded");
-      const profile = yield* h.auth.controller.reconnectProfile!("chatgpt");
-      const waiting = yield* Deferred.make<{ authorizationUrl: string | null }>();
-      const resultFiber = yield* h.handoff(profile).pipe(
-        Stream.tap((state) =>
-          state.phase === "auth" && state.state.phase === "waiting"
-            ? Deferred.succeed(waiting, state.state)
-            : Effect.void,
-        ),
-        Stream.runCollect,
-        Effect.forkChild,
-      );
-      const state = yield* Deferred.await(waiting);
-      const url = new URL(state.authorizationUrl!);
-      assert.strictEqual(url.searchParams.get("client_id"), profile!.clientId);
-      assert.strictEqual(url.searchParams.get("id_token_hint"), profile!.idTokenHint);
-      assert.strictEqual(url.searchParams.get("login_hint"), profile!.email);
-      assert.strictEqual(url.searchParams.get("ext_agent_host_id"), `urn:uuid:${h.environmentId}`);
-      yield* h.finishCallback(state);
-      const results = yield* Fiber.join(resultFiber);
-      assert.strictEqual(results.at(-1)?.phase, "finished");
-    }),
-  ),
-);
-
-it.effect(
-  "cancelling primary handoff closes its callback listener without saving credentials",
-  () =>
-    provision(
-      Effect.gen(function* () {
-        const h = yield* makeHarness;
-        const waiting = yield* Deferred.make<{ authorizationUrl: string | null }>();
-        const flow = yield* h.handoff(null).pipe(
-          Stream.tap((state) =>
-            state.phase === "auth" && state.state.phase === "waiting"
-              ? Deferred.succeed(waiting, state.state)
-              : Effect.void,
-          ),
-          Stream.runDrain,
-          Effect.forkChild,
-        );
-        const state = yield* Deferred.await(waiting);
-        yield* Fiber.interrupt(flow);
-        const callback = new URL(
-          new URL(state.authorizationUrl!).searchParams.get("redirect_uri")!,
-        );
-        const rejected = yield* Effect.promise(() =>
-          fetch(callback).then(
-            () => false,
-            () => true,
-          ),
-        );
-        assert.isTrue(rejected);
-        assert.isTrue(Option.isNone(yield* h.auth.read));
-      }),
-    ),
+it.effect.each(["web", "desktop"] as const)("a standalone %s server cannot authenticate or reuse copied ChatGPT credentials", (mode) =>
+  provision(Effect.gen(function* () {
+    const local = yield* makeHarness;
+    yield* local.signIn;
+    yield* local.phase("succeeded");
+    const before = new Map(local.bytes);
+    const remote = yield* makeHarnessFor(instanceId, local.bytes).pipe(
+      Effect.provide(Layer.mock(ServerConfig.ServerConfig)({ mode, desktopBootstrapToken: undefined })),
+    );
+    yield* remote.auth.controller.start("owner", Effect.void, "chatgpt");
+    const failed = yield* remote.phase("failed");
+    assert.include(failed.message ?? "", "local");
+    const denied = yield* remote.auth.access.pipe(Effect.flip);
+    assert.include(denied.detail, "Remote credential persistence");
+    const exported = yield* remote.auth.controller.reconnectProfile!("chatgpt").pipe(Effect.flip);
+    assert.include(exported.detail, "Remote credential persistence");
+    assert.isTrue(Option.isNone(yield* remote.auth.read));
+    assert.deepEqual(remote.bytes, before);
+    assert.deepEqual(remote.authorizationRequests, []);
+    assert.deepEqual(remote.exchanges, []);
+  })),
 );
 
 it.effect("telemetry failures do not fail a verified ChatGPT sign-in", () =>
@@ -1879,6 +1761,7 @@ const provideBroker = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.scoped,
     Effect.provide(
       ServerConfig.layerTest(process.cwd(), { prefix: "t3-renewal-test-" }).pipe(
+        Layer.updateService(ServerConfig.ServerConfig, (config) => ({ ...config, mode: "desktop", desktopBootstrapToken: "fixture-desktop-bootstrap" })),
         Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodePlatformCrypto.layer)),
       ),
     ),

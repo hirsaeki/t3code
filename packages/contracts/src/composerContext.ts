@@ -15,6 +15,7 @@ import {
   TurnItemId,
 } from "./baseSchemas.ts";
 import { GUEST_MESSAGE_MAX_LENGTH, GUEST_NAME_MAX_LENGTH } from "./guestShare.ts";
+import { ProviderInstanceId } from "./providerInstance.ts";
 
 /** Image and file records reference `ChatAttachment` ids, never bytes. */
 
@@ -308,6 +309,8 @@ export const GuestMessageAttribution = Schema.Struct({
   text: Schema.String.check(Schema.isMaxLength(GUEST_MESSAGE_MAX_LENGTH)),
   /** The link the guest used. Only that link's guest may load the message's files. */
   shareId: Schema.optional(GuestShareId),
+  /** The owner approved API charges on this instance; absent in older history. */
+  apiBillingProviderInstanceId: Schema.optional(ProviderInstanceId),
 });
 export type GuestMessageAttribution = typeof GuestMessageAttribution.Type;
 

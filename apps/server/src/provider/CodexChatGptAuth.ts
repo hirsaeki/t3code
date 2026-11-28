@@ -2,7 +2,6 @@
 import * as NodeHttp from "node:http";
 import {
   ProviderSetupError,
-  type ChatGptReconnectProfile,
   type ChatGptTransferredProfile,
   type ProviderInstanceId,
 } from "@t3tools/contracts";
@@ -32,6 +31,7 @@ import { withChatGptSessionLock } from "./CodexChatGptSessionLock.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as ServerConfig from "../config.ts";
 
 const isSetupError = Schema.is(ProviderSetupError);
 const RESOURCE = "https://api.openai.com/v1";
@@ -116,14 +116,22 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
   readonly discoveryUrl?: string;
   readonly resource?: string;
   readonly defaultReturnUrl?: string;
-  readonly reconnectProfile?: ChatGptReconnectProfile | null;
-  readonly telemetryFlow?: "direct" | "primary_handoff";
   readonly expectedProfileKey?: string;
 }) {
+  const config = yield* ServerConfig.ServerConfig;
+  const localDesktop = config.mode === "desktop" && Boolean(config.desktopBootstrapToken);
+  const requireLocalDesktop = (operation: string) =>
+    localDesktop
+      ? Effect.void
+      : Effect.fail(new ProviderSetupError({
+          instanceId: options.instanceId,
+          operation,
+          detail: "Sign in with ChatGPT is available only in the local t3-fork desktop app. Remote credential persistence is not supported. On web or remote servers, use an existing native Codex CLI login under its applicable terms.",
+        }));
   const analytics = yield* Effect.serviceOption(AnalyticsService.AnalyticsService);
   const settings = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
   const track = Effect.fn("CodexChatGptAuth.track")(function* <A, E extends ProviderSetupError, R>(
-    event: "auth" | "transfer",
+    event: "auth",
     properties: Readonly<Record<string, string>>,
     task: Effect.Effect<A, E, R>,
     expiresAt?: number,
@@ -141,8 +149,7 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
             ? Cause.findErrorOption(result.cause)
             : Option.none();
           const counts =
-            Exit.isSuccess(result) &&
-            (event === "transfer" || options.telemetryFlow !== "primary_handoff")
+            Exit.isSuccess(result)
               ? yield* accountCounts.pipe(Effect.catchCause(() => Effect.succeed({})))
               : {};
           yield* record(`chatgpt.${event}.completed`, {
@@ -501,6 +508,7 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
     method: string,
     context: ProviderAuthFlowContext,
   ) {
+    yield* requireLocalDesktop("authenticate");
     const endpoints = yield* discover;
     const existing = yield* read;
     const previous = Option.getOrUndefined(existing);
@@ -599,7 +607,7 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
               ? { prompt: "consent" }
               : {}),
           }
-        : { agent_name_hint: "T3 Code" }),
+        : { agent_name_hint: "t3-fork" }),
       ext_agent_host_id: hostId,
       response_type: "code",
       redirect_uri: redirectUri,
@@ -805,6 +813,7 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
       )
       .pipe(Effect.map(Hex.encode), Effect.orDie);
   const access = Effect.gen(function* () {
+    yield* requireLocalDesktop("access");
     const saved = yield* read;
     if (Option.isNone(saved))
       return yield* failure("access", "Sign in with ChatGPT to use managed Codex.");
@@ -902,15 +911,17 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
       ? undefined
       : "Signed out locally. Remote revocation could not be confirmed. Disconnect the app in ChatGPT Settings.";
   });
-  if (options.reconnectProfile) {
-    const { idTokenHint: _hint, ...registration } = options.reconnectProfile;
-    yield* saveRegistration(registration).pipe(Effect.orDie);
-  }
   const controller = yield* ProviderAuthFlow.make({
     instanceId: options.instanceId,
     credentialBinding: store.binding,
     refreshMethodsAfterAuth: true,
     methods: Effect.gen(function* () {
+      if (!localDesktop) return [{
+        id: "chatgpt",
+        name: "Sign in with ChatGPT",
+        description: "Available only in the local t3-fork desktop app. Use native Codex CLI login on web or remote servers.",
+        type: "agent" as const,
+      }];
       const saved = yield* readRegistrations;
       const active = Option.getOrUndefined(yield* read);
       const sessions = (yield* readSessions).sessions;
@@ -931,7 +942,7 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
         {
           id: "chatgpt-change-account",
           name: "Use a different ChatGPT account",
-          description: "Register a connection for another ChatGPT account.",
+          description: "Register another account. Existing thread history remains shared; use separate Codex homes for work and personal data isolation.",
           type: "agent" as const,
         },
         ...profiles.slice(0, 30).map((profile) => ({
@@ -951,17 +962,12 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
         track(
           "auth",
           {
-            flow: options.telemetryFlow ?? "direct",
-            intent:
-              options.telemetryFlow === "primary_handoff"
-                ? options.reconnectProfile
-                  ? "saved_profile"
-                  : "different_account"
-                : method === "chatgpt-change-account"
-                  ? "different_account"
-                  : method.startsWith("chatgpt-profile:")
-                    ? "saved_profile"
-                    : "default",
+            flow: "direct",
+            intent: method === "chatgpt-change-account"
+              ? "different_account"
+              : method.startsWith("chatgpt-profile:")
+                ? "saved_profile"
+                : "default",
             callbackMode: context.callbackMode ?? "server",
           },
           authenticate(method, context),
@@ -1010,6 +1016,7 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
     logout: lock.withPermit(withSessionLock(logout)),
   });
   const reconnectProfile = Effect.fnUntraced(function* (methodId: string) {
+    yield* requireLocalDesktop("export");
     if (methodId === "chatgpt-change-account") return null;
     const registrations = yield* readRegistrations;
     const active = Option.getOrUndefined(yield* read);
@@ -1025,86 +1032,20 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
     const session = (yield* readSessions).sessions.find((session) => session.clientId === clientId);
     return { ...registration, ...(session?.idToken ? { idTokenHint: session.idToken } : {}) };
   });
-  const exportProfile = Effect.gen(function* () {
-    const credentials = Option.getOrUndefined(yield* read);
-    const registration =
-      credentials &&
-      (yield* readRegistrations).profiles.find(
-        (profile) => profile.clientId === credentials.clientId,
-      );
-    if (!credentials?.idToken || !credentials.issuer || !registration)
-      return yield* failure(
-        "export",
-        "Complete ChatGPT sign-in before transferring this connection.",
-      );
-    return {
-      registration,
-      credentials: { ...credentials, idToken: credentials.idToken, issuer: credentials.issuer },
-    } satisfies ChatGptTransferredProfile;
-  });
+  // Keep the RPC shape so older clients receive an explicit refusal before any
+  // discovery request, credential write, or running-session interruption.
   const importProfile = (
-    profile: ChatGptTransferredProfile,
-    stopSessions: Effect.Effect<void, ProviderSetupError>,
-  ) => {
-    const validate = Effect.gen(function* () {
-      const endpoints = yield* discover;
-      const credentials = profile.credentials;
-      if (
-        credentials.clientId !== profile.registration.clientId ||
-        credentials.issuer !== endpoints.issuer ||
-        !credentials.scopes.includes(REQUIRED_SCOPE) ||
-        credentials.expiresAt <= (yield* Clock.currentTimeMillis)
-      )
-        return yield* failure(
-          "import",
-          "The transferred ChatGPT connection is invalid or expired.",
-        );
-      const identity = yield* verifyIdToken(credentials.idToken, credentials.clientId).pipe(
-        Effect.mapError(() =>
-          failure("import", "The transferred ChatGPT identity could not be verified."),
-        ),
-      );
-      if (
-        identity.claims.sub !== credentials.subject ||
-        profile.registration.subject !== credentials.subject ||
-        (identity.claims.email ?? null) !== credentials.email ||
-        (profile.registration.email !== undefined &&
-          profile.registration.email !== credentials.email)
-      )
-        return yield* failure(
-          "import",
-          "The transferred ChatGPT identity does not match its profile.",
-        );
-    });
-    const saveImported = Effect.gen(function* () {
-      const { idTokenHint: _hint, ...registration } = profile.registration;
-      const existing = (yield* readRegistrations).profiles.find(
-        (saved) => saved.clientId === registration.clientId,
-      );
-      if (existing?.subject && existing.subject !== profile.credentials.subject)
-        return yield* failure(
-          "import",
-          "The transferred identity conflicts with the saved ChatGPT connection.",
-        );
-      yield* saveRegistration(registration);
-      yield* save(profile.credentials, true);
-    });
-    return lock.withPermit(
-      track(
-        "transfer",
-        { flow: "primary_handoff" },
-        validate.pipe(
-          Effect.andThen(controller.adoptCredentials!(withSessionLock(saveImported), stopSessions)),
-        ),
-      ),
-    );
-  };
+    _profile: ChatGptTransferredProfile,
+    _stopSessions: Effect.Effect<void, ProviderSetupError>,
+  ) => Effect.fail(failure(
+    "import",
+    "Remote ChatGPT credential transfer is disabled in t3-fork. Use a native Codex CLI login on the destination under its applicable terms.",
+  ));
   return {
     controller: { ...controller, reconnectProfile, importProfile },
-    read,
+    read: localDesktop ? read : Effect.succeed(Option.none<CodexChatGptCredentials>()),
     access,
     profileKey,
-    exportProfile,
     revoke: lock.withPermit(withSessionLock(remove)),
   };
 });

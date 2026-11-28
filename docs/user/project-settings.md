@@ -303,3 +303,30 @@ On mobile, use **Settings → Source control & issues** to change selected envir
 T3 Code only pulls when it can fast-forward and the checkout has no changed files, untracked files,
 or local commits. It skips checkouts on another branch or without an upstream. If a checkout has
 local work, resolve it yourself before automatic pulls can resume.
+
+## AI text helpers
+
+AI text helpers are off by default, including after upgrading settings that did
+not record consent. **Settings → Threads → Text generation → AI text helpers**
+turns them on for the environment. Choose the provider instance and model in that
+section before enabling them. The mobile Threads settings expose the same switch;
+choose detailed model settings on web or desktop.
+
+With helpers off, thread titles use the first meaningful line locally, without
+resolving linked context or making a model request. Branch, commit, pull request,
+review guide, and speech cleanup generation report that helpers are disabled.
+Normal chat and native agent behavior have their own controls.
+
+Enabling helpers authorizes these tasks, including automatic title updates, to
+send the relevant prompt, code/diff, linked context, or dictated text to the chosen
+provider. They can consume plan quota or separately billed API usage outside the
+visible chat turn. Source control writer, review guide, and speech cleanup settings
+show their own optional model selection; an unset override inherits the displayed
+text generation destination. Provider billing/usage remains the authoritative
+record; the fork does not promise complete helper cost accounting.
+
+Helper destinations stay pinned. A disabled, unavailable, incapable, or exhausted
+provider cannot silently move work to another account. The saved selection remains
+visible and execution reports the problem. Select a different destination yourself
+when you want to change where data is sent. Project provider restrictions still
+apply. Turning helpers off again prevents subsequent helper model calls.

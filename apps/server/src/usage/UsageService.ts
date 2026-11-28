@@ -31,6 +31,7 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { formatMalformedUsageWarning } from "@t3tools/shared/usageFormat";
+import { opaqueUsageFingerprint, opaqueUsageIdentifier } from "@t3tools/shared/usageSourceIdentity";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { BUILT_IN_USAGE_DRIVERS, type BuiltInUsageReadersEnv } from "../provider/builtInDrivers.ts";
@@ -232,7 +233,7 @@ export const make = Effect.gen(function* () {
   const ratesCachePath = path.join(config.stateDir, "usage-model-rates.json");
   const scanCachePath = path.join(config.stateDir, SCAN_CACHE_FILE_NAME);
   const writeCacheFile = (filePath: string, contents: string | Iterable<string>) =>
-    writeFileStringAtomically({ filePath, contents }).pipe(
+    writeFileStringAtomically({ filePath, contents, tempPrefix: `${path.basename(filePath)}.` }).pipe(
       Effect.provideService(FileSystem.FileSystem, fileSystem),
       Effect.provideService(Path.Path, path),
     );
@@ -659,9 +660,11 @@ export const make = Effect.gen(function* () {
     for (const fileName of LEGACY_SCAN_CACHE_FILE_NAMES) {
       yield* fileSystem.remove(path.join(config.stateDir, fileName)).pipe(Effect.ignore);
     }
-    const tempPrefixes = [SCAN_CACHE_FILE_NAME, ...LEGACY_SCAN_CACHE_FILE_NAMES].map(
-      (fileName) => `${fileName}.`,
-    );
+    const tempPrefixes = [
+      SCAN_CACHE_FILE_NAME,
+      ...LEGACY_SCAN_CACHE_FILE_NAMES,
+      "usage-model-rates.json",
+    ].map((fileName) => `${fileName}.`);
     const staleBeforeMs = (yield* Clock.currentTimeMillis) - STALE_TEMP_DIRECTORY_MS;
     for (const name of yield* fileSystem.readDirectory(config.stateDir)) {
       if (!tempPrefixes.some((prefix) => name.startsWith(prefix))) continue;
@@ -773,6 +776,7 @@ export const make = Effect.gen(function* () {
     mtimeMs: number,
     provider: UsageProviderKind,
     format: TranscriptUsageFormat<unknown>,
+    root: string,
   ): Effect.fn.Return<{
     readonly records: readonly UsageRecord[];
     readonly malformedRecords: readonly number[];
@@ -804,7 +808,9 @@ export const make = Effect.gen(function* () {
         ? cached.position
         : undefined;
 
-    const parsed = yield* Effect.promise(() => readTranscriptRecords(filePath, format, resumeFrom));
+    const parsed = yield* Effect.promise(() =>
+      readTranscriptRecords(filePath, format, resumeFrom, { root }),
+    );
     // A read failure is not an empty transcript: caching it under this
     // (size, mtime) would silently drop the file's usage until it changes.
     if (parsed === null)
@@ -940,7 +946,7 @@ export const make = Effect.gen(function* () {
     const read = yield* Effect.forEach(
       files,
       (file) =>
-        readFileRecords(file.path, file.size, file.mtimeMs, provider, format).pipe(
+        readFileRecords(file.path, file.size, file.mtimeMs, provider, format, dir).pipe(
           Effect.map((result) => ({ path: file.path, ...result })),
         ),
       { concurrency: TRANSCRIPT_READ_CONCURRENCY },
@@ -1324,6 +1330,7 @@ export const make = Effect.gen(function* () {
         hostId: sourceHostId,
       },
     ] of scannedDirs.entries()) {
+      const sourcePath = opaqueUsageIdentifier(dir);
       let scannedFiles = 0;
       let skippedFiles = 0;
       let malformedRecords = 0;
@@ -1359,7 +1366,7 @@ export const make = Effect.gen(function* () {
             eventOccurrences.set(key, occurrence);
             usageRecord = { ...record, dedupeKey: key + ":" + occurrence };
           }
-          if (aggregator.add(usageRecord, dir)) {
+          if (aggregator.add(usageRecord, sourcePath)) {
             counted = true;
             if (record.sessionId.length > 0) sessionIds.add(record.sessionId);
           }
@@ -1369,13 +1376,13 @@ export const make = Effect.gen(function* () {
       const sourceMessage =
         message ?? (files === null ? "No transcript directory on this environment." : null);
       sources.push({
-        fingerprint: {
+        fingerprint: opaqueUsageFingerprint({
           hostId: sourceHostId ?? hostId,
           provider,
           resolvedHomePath: dir,
           volumeId,
           ...(physicalSourceId === undefined ? {} : { physicalSourceId }),
-        },
+        }),
         status:
           files === null && scannedFiles === 0
             ? "missing"

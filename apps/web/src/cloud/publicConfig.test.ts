@@ -1,8 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { hasCloudPublicConfig } from "./publicConfig.ts";
+import {
+  hasCloudPublicConfig,
+  relayTelemetryEnabled,
+  setServerRelayTelemetry,
+} from "./publicConfig.ts";
 
 afterEach(() => {
+  setServerRelayTelemetry(null);
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -75,4 +80,20 @@ describe("hasCloudPublicConfig", () => {
       expect(hasCloudPublicConfig()).toBe(true);
     });
   });
+});
+
+it("requires a separate hosted tracing opt-in and honors the connected server", () => {
+  vi.stubGlobal("window", { location: new URL("https://app.example.test") });
+  vi.stubEnv("VITE_HOSTED_APP_CHANNEL", "latest");
+  vi.stubEnv("VITE_RELAY_TELEMETRY_ENABLED", "");
+  setServerRelayTelemetry(null);
+  expect(relayTelemetryEnabled()).toBe(false);
+  setServerRelayTelemetry(true);
+  expect(relayTelemetryEnabled()).toBe(false);
+  vi.stubEnv("VITE_RELAY_TELEMETRY_ENABLED", "true");
+  expect(relayTelemetryEnabled()).toBe(true);
+  setServerRelayTelemetry(null);
+  expect(relayTelemetryEnabled()).toBe(true);
+  setServerRelayTelemetry(false);
+  expect(relayTelemetryEnabled()).toBe(false);
 });

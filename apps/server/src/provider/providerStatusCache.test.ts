@@ -40,7 +40,7 @@ const makeProvider = (
 });
 
 it.layer(NodeServices.layer)("providerStatusCache", (it) => {
-  it("hydrates cached provider status while preserving current settings-derived models", () => {
+  it("hydrates cached capabilities without reusing authentication, messages or local paths", () => {
     const cachedCodex = makeProvider(CODEX_DRIVER, {
       checkedAt: "2026-04-10T12:00:00.000Z",
       models: [
@@ -71,6 +71,8 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
         },
       ],
       message: "Pending refresh",
+      status: "warning",
+      auth: { status: "unknown" },
     });
 
     assert.deepStrictEqual(
@@ -91,12 +93,6 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
         ],
         installed: cachedCodex.installed,
         version: cachedCodex.version,
-        status: cachedCodex.status,
-        auth: cachedCodex.auth,
-        checkedAt: cachedCodex.checkedAt,
-        slashCommands: cachedCodex.slashCommands,
-        skills: cachedCodex.skills,
-        message: cachedCodex.message,
       },
     );
   });
@@ -218,7 +214,7 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
   });
 
   it.effect(
-    "removes legacy quotas from removed instance caches and excludes them from new status writes",
+    "removes personal fields from removed instance caches and excludes them from new status writes",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
@@ -237,7 +233,9 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
           checkedAt: "2026-11-01T00:00:00.000Z",
           models: [],
           slashCommands: [],
-          skills: [],
+          skills: [{ name: "private", path: "/private/account/skills", enabled: true }],
+          message: "account@example.test signed in",
+          runtimePaths: { homePath: "/private/account/home", shadowHomePath: null },
           usageLimits: {
             checkedAt: "2026-11-01T00:00:00.000Z",
             windows: [
@@ -250,10 +248,16 @@ it.layer(NodeServices.layer)("providerStatusCache", (it) => {
         yield* clearCachedProviderUsage(directory);
         const migrated = JSON.parse(yield* fs.readFileString(filePath));
         assert.isUndefined(migrated.usageLimits);
-        assert.deepStrictEqual(migrated.auth, provider.auth);
+        assert.deepStrictEqual(migrated.auth, { status: "unknown" });
+        assert.strictEqual(migrated.status, "warning");
+        assert.notInclude(JSON.stringify(migrated), "account@example.test");
+        assert.notInclude(JSON.stringify(migrated), "/private/account");
         assert.strictEqual(yield* fs.readFileString(unrelated), '{"keep":"unchanged"}');
         yield* writeProviderStatusCache({ filePath, provider });
-        assert.notInclude(yield* fs.readFileString(filePath), "old-account-quota");
+        const stored = yield* fs.readFileString(filePath);
+        assert.notInclude(stored, "old-account-quota");
+        assert.notInclude(stored, "account@example.test");
+        assert.notInclude(stored, "/private/account");
       }).pipe(Effect.scoped),
   );
 });

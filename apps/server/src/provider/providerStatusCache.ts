@@ -15,6 +15,20 @@ const decodeProviderStatusCache = Schema.decodeUnknownEffect(
   Schema.fromJsonString(ServerProviderSchema),
 );
 
+const cacheableProvider = (provider: ServerProvider): ServerProvider => ({
+  instanceId: provider.instanceId,
+  driver: provider.driver,
+  enabled: provider.enabled,
+  installed: provider.installed,
+  version: provider.version,
+  status: "warning",
+  auth: { status: "unknown" },
+  checkedAt: provider.checkedAt,
+  models: provider.models.filter((model) => !model.isCustom),
+  slashCommands: [],
+  skills: [],
+});
+
 const mergeProviderModels = (
   fallbackModels: ReadonlyArray<ServerProvider["models"][number]>,
   cachedModels: ReadonlyArray<ServerProvider["models"][number]>,
@@ -76,22 +90,12 @@ export const hydrateCachedProvider = (input: {
     return input.fallbackProvider;
   }
 
-  const { message: _fallbackMessage, ...fallbackWithoutMessage } = input.fallbackProvider;
-  const hydratedProvider: ServerProvider = {
-    ...fallbackWithoutMessage,
+  return {
+    ...input.fallbackProvider,
     models: mergeProviderModels(input.fallbackProvider.models, input.cachedProvider.models),
     installed: input.cachedProvider.installed,
     version: input.cachedProvider.version,
-    status: input.cachedProvider.status,
-    auth: input.cachedProvider.auth,
-    checkedAt: input.cachedProvider.checkedAt,
-    slashCommands: input.cachedProvider.slashCommands,
-    skills: input.cachedProvider.skills,
   };
-
-  return input.cachedProvider.message
-    ? { ...hydratedProvider, message: input.cachedProvider.message }
-    : hydratedProvider;
 };
 
 /** Require matching instanceId and driver before hydration; filenames alone cannot authorize routing. */
@@ -126,7 +130,7 @@ export const readProviderStatusCache = Effect.fn("providerStatusCache.readProvid
             path: filePath,
             errorTag: causeErrorTag(cause),
           }).pipe(Effect.as(undefined)),
-        onSuccess: Effect.succeed,
+        onSuccess: (provider) => Effect.succeed(cacheableProvider(provider)),
       }),
     );
   },
@@ -136,18 +140,13 @@ export const writeProviderStatusCache = (input: {
   readonly filePath: string;
   readonly provider: ServerProvider;
 }) => {
-  const {
-    updateState: _updateState,
-    usageLimits: _usageLimits,
-    ...cacheableProvider
-  } = input.provider;
   return writeFileStringAtomically({
     filePath: input.filePath,
-    contents: `${JSON.stringify(cacheableProvider, null, 2)}\n`,
+    contents: `${JSON.stringify(cacheableProvider(input.provider), null, 2)}\n`,
   });
 };
 
-/** Quotas were never hydrated from status caches; clear legacy copies, including removed instances. */
+/** Remove personal fields from legacy snapshots, including caches of removed instances. */
 export const clearCachedProviderUsage = Effect.fn("providerStatusCache.clearCachedProviderUsage")(
   function* (cacheDir: string) {
     const fs = yield* FileSystem.FileSystem;
@@ -159,7 +158,7 @@ export const clearCachedProviderUsage = Effect.fn("providerStatusCache.clearCach
       yield* fs.readFileString(filePath).pipe(
         Effect.flatMap(decodeProviderStatusCache),
         Effect.flatMap((provider) =>
-          provider.usageLimits === undefined
+          JSON.stringify(provider) === JSON.stringify(cacheableProvider(provider))
             ? Effect.void
             : writeProviderStatusCache({ filePath, provider }),
         ),

@@ -588,7 +588,7 @@ it.each([
     mocks.statusTier = tier as "cpu" | "accelerated";
     using _languages = vi.spyOn(navigator, "languages", "get").mockReturnValue(languages);
     using _bridge = stubGlobal("desktopBridge", bridge);
-    const englishDefault = "handy-computer/parakeet-unified-en-0.6b-gguf";
+    const englishDefault = "handy-computer/whisper-medium-gguf";
     const german = "handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf";
     mocks.modelState = "missing-model";
     mocks.statusModelId = englishDefault;

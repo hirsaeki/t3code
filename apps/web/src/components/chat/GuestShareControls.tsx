@@ -250,7 +250,14 @@ export function GuestPendingMessages({
   readonly onFileOpen: (attachment: ChatFileAttachment) => void;
 }) {
   const gt = useGT();
-  const share = useThreadGuestShare(threadRef);
+  const thread = useQuietThreadProjection(threadRef)?.projection.thread;
+  const share = thread?.guestShare ?? null;
+  const instanceId = thread?.modelSelection.instanceId;
+  const providers = useAtomValue(serverEnvironment.providersValueAtom(threadRef.environmentId));
+  const provider = providers?.find((candidate) => candidate.instanceId === instanceId);
+  const providerLabel = `${provider?.displayName ?? instanceId ?? ""}${
+    provider?.auth.endpoint ? ` (${provider.auth.endpoint})` : ""
+  }`;
   const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
   const resolveGuestMessage = useOrchestrationCommand(threadEnvironment.resolveGuestMessage, {
     label: "resolve guest message",
@@ -283,7 +290,14 @@ export function GuestPendingMessages({
     setBusyIds((ids) => new Set(ids).add(guestMessageId));
     await resolveGuestMessage({
       environmentId: threadRef.environmentId,
-      input: { threadId: threadRef.threadId, guestMessageId, decision },
+      input: {
+        threadId: threadRef.threadId,
+        guestMessageId,
+        decision,
+        ...(decision === "send" && instanceId !== undefined
+          ? { apiBillingApprovedFor: instanceId }
+          : {}),
+      },
     });
     setBusyIds((ids) => {
       const next = new Set(ids);
@@ -325,24 +339,32 @@ export function GuestPendingMessages({
               ) : null}
             </div>
             {canOperate ? (
-              <div className="flex items-center gap-1 pe-1">
-                <Button
-                  size="xs"
-                  variant="ghost-muted"
-                  disabled={busy}
-                  aria-label={gt("Dismiss message from {guestName}", { guestName })}
-                  onClick={() => void resolve(message.id, "dismiss")}
-                >
-                  <T>Dismiss</T>
-                </Button>
-                <Button
-                  size="xs"
-                  disabled={busy}
-                  aria-label={gt("Send message from {guestName}", { guestName })}
-                  onClick={() => void resolve(message.id, "send")}
-                >
-                  <T>Send</T>
-                </Button>
+              <div className="flex max-w-[80%] flex-col items-end gap-1 pe-1">
+                <p className="text-xs text-muted-foreground">
+                  {gt(
+                    "Sending to {provider} authorizes API charges for this guest request. Personal subscriptions and unknown authentication cannot be used.",
+                    { provider: providerLabel },
+                  )}
+                </p>
+                <div className="flex items-center gap-1">
+                  <Button
+                    size="xs"
+                    variant="ghost-muted"
+                    disabled={busy}
+                    aria-label={gt("Dismiss message from {guestName}", { guestName })}
+                    onClick={() => void resolve(message.id, "dismiss")}
+                  >
+                    <T>Dismiss</T>
+                  </Button>
+                  <Button
+                    size="xs"
+                    disabled={busy || instanceId === undefined}
+                    aria-label={gt("Send message from {guestName} with API billing", { guestName })}
+                    onClick={() => void resolve(message.id, "send")}
+                  >
+                    {gt("Send with API billing")}
+                  </Button>
+                </div>
               </div>
             ) : null}
           </li>

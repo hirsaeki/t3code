@@ -57,11 +57,33 @@ describe("web runtime relay telemetry policy", () => {
       exports: true,
     },
     {
-      // The hosted app is served by no T3 server, so nothing can answer for it.
-      surface: "hosted app",
+      surface: "hosted app without a build opt-in",
       desktopBridge: undefined,
       location: new URL("https://app.example.test/"),
+      exports: false,
+    },
+    {
+      // The hosted app can start before connecting to a T3 server.
+      surface: "hosted app with a build opt-in",
+      desktopBridge: undefined,
+      location: new URL("https://app.example.test/"),
+      hostedOptIn: true,
       exports: true,
+    },
+    {
+      surface: "hosted app without a build opt-in whose server allows it",
+      desktopBridge: undefined,
+      location: new URL("https://app.example.test/"),
+      server: true,
+      exports: false,
+    },
+    {
+      surface: "hosted app with a build opt-in whose server opted out",
+      desktopBridge: undefined,
+      location: new URL("https://app.example.test/"),
+      hostedOptIn: true,
+      server: false,
+      exports: false,
     },
   ])("applies $surface before the first relay span", async (surface) => {
     const { desktopBridge, exports } = surface;
@@ -73,6 +95,7 @@ describe("web runtime relay telemetry policy", () => {
     vi.stubEnv("VITE_RELAY_OTLP_TRACES_DATASET", "relay-test");
     vi.stubEnv("VITE_RELAY_OTLP_TRACES_TOKEN", "test-token");
     vi.stubEnv("VITE_HOSTED_APP_URL", "https://app.example.test");
+    vi.stubEnv("VITE_RELAY_TELEMETRY_ENABLED", "hostedOptIn" in surface ? "true" : "");
     vi.stubGlobal("window", {
       desktopBridge,
       location: "location" in surface ? surface.location : undefined,

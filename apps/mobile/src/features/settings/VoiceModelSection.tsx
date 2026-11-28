@@ -93,7 +93,7 @@ export function useVoiceModels(environmentId: EnvironmentId, label: string) {
         message: gt("{environment} will download {size} and use it as its transcription model.", {
           environment: label,
           size: formatBytes(model.size),
-        }),
+        }) + (model.sourceUrl && model.license ? `\n\n${model.id} · ${model.license}\n${model.sourceUrl}` : ""),
         confirmText: gt("Download", { $context: "verb" }),
         onConfirm: () =>
           void run(
@@ -240,7 +240,7 @@ export function VoiceModelRow(props: {
       <ListChoiceRow
         leading={<DownloadedGlyph />}
         label={model.name}
-        description={model.description}
+        description={[model.description, model.license && `${model.id} · ${model.license}`].filter(Boolean).join("\n")}
         meta={meta}
         selected={model.active}
         separated={separated}
@@ -277,7 +277,7 @@ export function VoiceModelRow(props: {
       <ListActionRow
         icon="tray.and.arrow.down"
         label={model.name}
-        description={model.description}
+        description={[model.description, model.license && `${model.id} · ${model.license}`].filter(Boolean).join("\n")}
         meta={meta}
         disabled={!voice.canManage || voice.busy || voice.downloading}
         onPress={() => voice.download(model)}

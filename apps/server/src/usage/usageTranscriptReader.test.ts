@@ -1,6 +1,8 @@
 // @effect-diagnostics nodeBuiltinImport:off - resume coverage writes, appends
 // to, and truncates real transcript files byte-exactly, mirroring the reader's
 // own deliberate node:fs usage.
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -77,6 +79,59 @@ function codexUsageLine(outputTokens: number, secondsOffset: number): string {
     },
   })}\n`;
 }
+
+describe("transcript file boundaries", () => {
+  it.skipIf(process.platform === "win32")("skips symlinks, FIFOs, and paths outside the selected root", async () => {
+    const root = NodePath.join(dir, "selected");
+    const outside = NodePath.join(dir, "outside");
+    await NodeFSP.mkdir(root);
+    await NodeFSP.mkdir(outside);
+    const regular = NodePath.join(root, "regular.jsonl");
+    const external = NodePath.join(outside, "external.jsonl");
+    const link = NodePath.join(root, "linked.jsonl");
+    const pipe = NodePath.join(root, "pipe.jsonl");
+    await NodeFSP.writeFile(regular, claudeLine(1, 5));
+    await NodeFSP.writeFile(external, claudeLine(2, 99));
+    await NodeFSP.symlink(external, link);
+    await NodeFSP.symlink(outside, NodePath.join(root, "linked-dir"));
+    NodeChildProcess.execFileSync("mkfifo", [pipe]);
+    const listed = await listTranscriptFiles(root, 0);
+    assert.deepStrictEqual(listed.files.map((file) => file.path), [regular]);
+    for (const path of [link, pipe, external, root]) {
+      assert.isNull(await readTranscriptRecords(path, TEST_FORMATS.claude, undefined, { root }));
+    }
+    const parsed = await readTranscriptRecords(regular, TEST_FORMATS.claude, undefined, { root });
+    assert.strictEqual(parsed?.records[0]?.totals.outputTokens, 5);
+  });
+
+  it("bounds file size and snapshots the readable extent before a file grows", async () => {
+    const oversized = NodePath.join(dir, "oversized.jsonl");
+    await NodeFSP.writeFile(oversized, "");
+    await NodeFSP.truncate(oversized, 512 * 1024 * 1024 + 1);
+    assert.isNull(await readTranscriptRecords(oversized, TEST_FORMATS.claude));
+    const listed = await listTranscriptFiles(dir, 0);
+    assert.deepStrictEqual(listed.files, []);
+    assert.strictEqual(listed.failedPaths, 1);
+
+    const growing = NodePath.join(dir, "growing.jsonl");
+    await NodeFSP.writeFile(growing, claudeLine(1, 5));
+    let appended = false;
+    const format: typeof TEST_FORMATS.claude = {
+      ...TEST_FORMATS.claude,
+      parseLine(line, state) {
+        if (!appended) {
+          appended = true;
+          NodeFS.appendFileSync(growing, claudeLine(2, 7));
+        }
+        return TEST_FORMATS.claude.parseLine(line, state);
+      },
+    };
+    const first = await readTranscriptRecords(growing, format);
+    assert.strictEqual(first?.records.length, 1);
+    const next = await readTranscriptRecords(growing, TEST_FORMATS.claude);
+    assert.strictEqual(next?.records.length, 2);
+  });
+});
 
 describe("compressed transcripts", () => {
   it("discovers nested plain and zstd JSONL files within the requested window", async () => {

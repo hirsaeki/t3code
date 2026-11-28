@@ -689,3 +689,46 @@ whichever connection you reach it through.
 
 Switch **Local environment** back on in the same place to restart with your previous local
 settings.
+
+## Provider credentials and shared histories
+
+A remote environment executes on its own machine and stores provider state there.
+Only connect to a host and OS account you control or whose administrator you
+explicitly trust. Restricted credential-file permissions do not encrypt backups
+or protect secrets from processes running as that same OS account. Revoking a
+client pairing does not revoke provider credentials or erase saved thread history.
+
+The fork's managed **Sign in with ChatGPT** is limited to a locally bootstrapped
+desktop server. Standalone/web servers cannot authenticate with it, reuse copied
+tokens, or export reconnect token hints. Remote handoff and import are disabled.
+Use native Codex login on the destination under its applicable provider terms;
+[Codex configuration](./providers-codex.md#connect-with-chatgpt) explains the
+current restriction and links the official terms and self-hosted VM guidance.
+
+Switching work/personal accounts keeps the existing conversation. Native shadow
+homes can share sessions and configuration even when login credentials differ.
+Use separate native homes and separate threads when the accounts must not receive
+each other's history. Signing out stops sessions; it does not delete history,
+exports, or backups.
+
+## Guest messages and API billing
+
+Guest viewing and submitting a message for review do not authorize model calls.
+The host must explicitly choose **Send with API billing** after reviewing the
+provider instance and, when configured, its endpoint. Only a known authenticated
+API-key connection is eligible. Personal subscription credentials, shared-plan
+credentials, unknown authentication modes, and an approval for another instance
+are refused. An API key is a technical prerequisite; the host must also be
+entitled to pay for the guest's requests under that provider's terms.
+
+Approval stays tied to the selected instance. The server rechecks its authentication
+before starting a queued turn and before delivery, including recovery and Resume.
+Switching the instance requires a new approval. Guest steer/restart and promotion
+into an existing turn are disabled, and old queued messages without the new
+approval cannot execute. A guest cannot grant billing approval from their link.
+
+Guest input does not trigger an automatic AI title request. Other AI helpers
+remain off until the host enables them in the environment; a manual commit,
+review, or title helper is a separate host request using its explicitly configured
+helper destination. Review the [helper data and billing controls](./project-settings.md#ai-text-helpers)
+before enabling those tasks on a shared conversation.

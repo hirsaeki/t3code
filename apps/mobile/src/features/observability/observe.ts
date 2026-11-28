@@ -5,7 +5,9 @@ import { Observe } from "expo-observe";
 const relayUrl: unknown = Constants.expoConfig?.extra?.relay?.url;
 const appVariant: unknown = Constants.expoConfig?.extra?.appVariant;
 
-export const crashReportingAvailable = typeof relayUrl === "string" && relayUrl.trim() !== "";
+export const crashReportingAvailable =
+  Constants.expoConfig?.extra?.observability?.crashReportingEnabled === true &&
+  typeof relayUrl === "string" && relayUrl.trim() !== "";
 
 interface PromiseRejectionTracker {
   readonly enablePromiseRejectionTracker?: (options: {
@@ -40,24 +42,21 @@ export async function setCrashReportsEnabled(enabled: boolean) {
   });
 }
 
-if (!crashReportingAvailable) {
-  void setCrashReportsEnabled(false);
-} else {
-  // Observe keeps its last configuration across launches; configuring it off while the setting
-  // loads would drop the last session's native crash. Imported lazily so the persistence graph
-  // never runs ahead of the imports `index.ts` orders first.
-  const changedSinceLoad = () => latestConfiguration !== 0;
+// JS starts closed even if a previous launch saved an enabled native dispatch configuration.
+Observe.configure({ dispatchingEnabled: false });
+
+if (crashReportingAvailable) {
+  // Imported lazily so persistence never runs ahead of index.ts initialization.
   void import("../../persistence/imperative")
     .then(({ loadPreferences }) => loadPreferences())
-    .then(
-      (preferences) =>
-        changedSinceLoad()
-          ? undefined
-          : setCrashReportsEnabled(preferences.crashReportsEnabled !== false),
-      // Observe keeps the last choice it was given, which stands in for the unreadable one.
-      (error: unknown) => console.warn("[observe] could not read the crash report setting", error),
-    )
+    .then((preferences) => {
+      if (latestConfiguration !== 0) return;
+      Observe.configure({
+        dispatchingEnabled: preferences.crashReportsEnabled === true,
+        ...(typeof appVariant === "string" ? { environment: appVariant } : {}),
+      });
+    })
     .catch((error: unknown) => {
-      console.warn("[observe] could not apply the crash report setting", error);
+      console.warn("[observe] could not read the crash report setting", error);
     });
 }

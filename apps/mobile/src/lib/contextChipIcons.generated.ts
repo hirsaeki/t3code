@@ -27,48 +27,44 @@ export const PROVIDER_CHIP_ICONS: Readonly<
     }
   >
 > = {
+  antigravity: {
+    source: require("../../../../assets/fork/icon-monochrome.png"),
+    tintsIcon: true,
+  },
   claudeAgent: {
-    source: require("../../assets/context-chip-icons/provider-claudeAgent.png"),
-    tintsIcon: false,
-    accent: "#D97757",
+    source: require("../../../../assets/fork/icon-monochrome.png"),
+    tintsIcon: true,
   },
   codex: {
-    source: require("../../assets/context-chip-icons/provider-codex.png"),
+    source: require("../../../../assets/fork/icon-monochrome.png"),
     tintsIcon: true,
   },
   cursor: {
-    source: require("../../assets/context-chip-icons/provider-cursor.png"),
+    source: require("../../../../assets/fork/icon-monochrome.png"),
     tintsIcon: true,
   },
   fx: {
-    source: require("../../assets/context-chip-icons/provider-fx.png"),
+    source: require("../../../../assets/fork/icon-monochrome.png"),
     tintsIcon: true,
   },
   grok: {
-    source: require("../../assets/context-chip-icons/provider-grok.png"),
+    source: require("../../../../assets/fork/icon-monochrome.png"),
     tintsIcon: true,
   },
   kiro: {
-    source: require("../../assets/context-chip-icons/provider-kiro.png"),
-    tintsIcon: false,
-    accent: "#9046FF",
+    source: require("../../../../assets/fork/icon-monochrome.png"),
+    tintsIcon: true,
   },
   muse: {
-    source: require("../../assets/context-chip-icons/provider-muse.png"),
-    tintsIcon: false,
-    accent: "#0081fb",
+    source: require("../../../../assets/fork/icon-monochrome.png"),
+    tintsIcon: true,
   },
   opencode: {
-    source: require("../../assets/context-chip-icons/provider-opencode.png"),
+    source: require("../../../../assets/fork/icon-monochrome.png"),
     tintsIcon: true,
   },
   pi: {
-    source: require("../../assets/context-chip-icons/provider-pi.png"),
+    source: require("../../../../assets/fork/icon-monochrome.png"),
     tintsIcon: true,
-  },
-  antigravity: {
-    source: require("../../assets/antigravity.png"),
-    tintsIcon: false,
-    accent: "#5b87bf",
   },
 };

@@ -170,3 +170,20 @@ same environment, language, and dictionary as the composer, but skips transcript
 cleanup even when it is on, so you see what the model heard. Browser recording
 needs HTTPS or localhost and microphone permission; for a remote server over
 plain HTTP, use the desktop app.
+
+## Model sources and licenses
+
+Before downloading a local model, the model card and setup dialog show its source
+repository and declared license. The source link opens the converter's model card
+at the exact revision whose file is downloaded; it identifies the original creator
+and any additional terms. Mobile includes that same pinned source in the download
+confirmation. Models are downloaded from their listed publisher, not bundled with
+t3-fork, and keep their own licenses.
+
+Parakeet Unified English 0.6B is withheld from this fork's catalog and automatic
+recommendations. Its [converted revision](https://huggingface.co/handy-computer/parakeet-unified-en-0.6b-gguf/blob/7e948f21b7bdbac698d3318db9d350f1096f3b6c/README.md)
+declares CC BY 4.0, while the [NVIDIA source revision it names](https://huggingface.co/nvidia/parakeet-unified-en-0.6b/blob/d4ac992/README.md)
+names the NVIDIA Open Model License Agreement. The conversion's additional
+permission has not been established. This does not determine the legality of your
+own copy. The catalog can restore the model after its publisher documents the
+applicable permission; changing a license label alone is insufficient.

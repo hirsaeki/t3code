@@ -101,6 +101,9 @@ const smokeCliArchive = Effect.fn("smokeCliArchive")(function* (input: {
   for (const required of [
     executable,
     path.join(contentDir, "client/index.html"),
+    path.join(contentDir, "LICENSE"),
+    path.join(contentDir, "third-party-licenses.json"),
+    path.join(contentDir, "resource-monitor/third-party-licenses.json"),
     ...(platform === "linux" ? [bundledLibatomic, `${bundledLibatomic}.LICENSE`] : []),
   ]) {
     if (!(yield* fs.exists(required))) {

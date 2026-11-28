@@ -394,6 +394,19 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     />
                   ))}
                 </SettingsSection>
+                <SettingsSection title={gt("Text generation")}>
+                  <SettingsSwitchRow
+                    icon="text.bubble"
+                    label={gt("AI text helpers")}
+                    subtitle={managedSubtitle(
+                      "helperTextGenerationEnabled",
+                      gt("Allow automatic titles and requested text helpers to use the configured accounts' quota or API billing. Off keeps titles local. Choose helper models in web or desktop settings; providers never switch automatically."),
+                    )}
+                    value={uniform("helperTextGenerationEnabled")}
+                    disabled={disabledFor("helperTextGenerationEnabled")}
+                    onValueChange={(value) => write({ helperTextGenerationEnabled: value })}
+                  />
+                </SettingsSection>
                 <SettingsSection title={gt("Preview browser")}>
                   <SettingsSwitchRow
                     icon="globe"

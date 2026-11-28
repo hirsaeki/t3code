@@ -31,6 +31,7 @@ import {
   makeAntigravityStderrHandler,
   makeAntigravityStdoutTransform,
   antigravityLoginResponse,
+  antigravityAuthConfigIssue,
   parseAntigravityAuthorizationUrl,
   prepareAntigravityProfile,
   resolveAntigravityInstanceDirectories,
@@ -99,9 +100,7 @@ describe("Antigravity process environment", () => {
         HOME: "/home/developer",
         PATH: "/usr/bin",
         CUSTOM_SETTING: "keep-this",
-        SSH_CONNECTION: "127.0.0.1 0 127.0.0.1 0",
         GEMINI_HOME: profile.geminiHome,
-        AGY_ACP_FORCE_FILE_STORAGE: "1",
         AGY_CLI_DISABLE_AUTO_UPDATE: "true",
         BROWSER: profile.browserCommand,
         PYTHONUNBUFFERED: "1",
@@ -150,12 +149,39 @@ describe("Antigravity process environment", () => {
     expect(business.GEMINI_API_KEY).toBeUndefined();
     expect(business.GOOGLE_API_KEY).toBeUndefined();
 
-    // Only the Google account method has the `--login` sign-in that works without the keyring.
     for (const env of [geminiKey, vertexKey, business]) expect(env.SSH_CONNECTION).toBeUndefined();
     expect(
       spawnFor({ authMethod: "oauth-personal", apiKey: "", gcpProject: "", gcpLocation: "" })
         .SSH_CONNECTION,
-    ).toBe("127.0.0.1 0 127.0.0.1 0");
+    ).toBeUndefined();
+  });
+
+  it("preserves a real SSH session without selecting a credential storage backend", () => {
+    const ssh = "192.0.2.1 49152 192.0.2.2 22";
+    const spawn = buildAntigravityAcpSpawnInput({
+      installation: { executablePath: "/usr/bin/agy" },
+      profile,
+      cwd: "/project",
+      baseEnv: { SSH_CONNECTION: ssh, AGY_ACP_FORCE_FILE_STORAGE: "1" },
+    });
+    expect(spawn.env?.SSH_CONNECTION).toBe(ssh);
+    expect(spawn.env?.AGY_ACP_FORCE_FILE_STORAGE).toBeUndefined();
+  });
+
+  it("rejects additional OAuth profiles while allowing explicitly configured API credentials", () => {
+    const primary = ProviderInstanceId.make("antigravity");
+    const secondary = ProviderInstanceId.make("antigravity_secondary");
+    for (const authMethod of ["oauth-personal", "oauth-business"] as const) {
+      const auth = { authMethod, apiKey: "", gcpProject: "project", gcpLocation: "global" };
+      expect(antigravityAuthConfigIssue(auth, primary)).toBeNull();
+      expect(antigravityAuthConfigIssue(auth, secondary)).toContain("default Antigravity instance");
+    }
+    expect(
+      antigravityAuthConfigIssue(
+        { authMethod: "gemini-api-key", apiKey: "fixture", gcpProject: "", gcpLocation: "" },
+        secondary,
+      ),
+    ).toBeNull();
   });
 
   it("isolates TEMP and TMP to the profile directory on Windows", () => {
