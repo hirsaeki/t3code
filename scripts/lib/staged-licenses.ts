@@ -11,6 +11,9 @@ import {
   type ThirdPartyLicenseEntry,
 } from "./third-party-licenses.ts";
 
+const decodeJsonString = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown));
+const encodeJsonString = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+
 class DistributionLicenseError extends Schema.TaggedError<DistributionLicenseError>()(
   "DistributionLicenseError",
   { artifact: Schema.String, cause: Schema.Defect() },
@@ -72,10 +75,13 @@ export const stageCargoNotices = Effect.fn("stageCargoNotices")(function* (input
         shell: command.shell,
       }),
     );
+    const metadata = yield* decodeJsonString(stdout).pipe(
+      Effect.mapError((cause) => new DistributionLicenseError({ artifact: input.bundle, cause })),
+    );
     const manifest = yield* Effect.tryPromise({
       try: () =>
         generateCargoLicenseManifest({
-          metadata: JSON.parse(stdout),
+          metadata,
           configFile: path.join(input.repoRoot, "third-party-licenses.config.json"),
           bundle: input.bundle,
         }),
@@ -86,6 +92,6 @@ export const stageCargoNotices = Effect.fn("stageCargoNotices")(function* (input
   yield* fs.makeDirectory(input.destinationDirectory, { recursive: true });
   yield* fs.writeFileString(
     path.join(input.destinationDirectory, "third-party-licenses.json"),
-    `${JSON.stringify({ schemaVersion: 1, entries: [...entries.values()] })}\n`,
+    `${yield* encodeJsonString({ schemaVersion: 1, entries: [...entries.values()] })}\n`,
   );
 });

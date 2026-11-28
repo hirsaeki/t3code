@@ -53,12 +53,14 @@ jobs:
           status=0
           vp run -r --cache --concurrency-limit 4 -v typecheck || status=$?
           if [ "$status" -ne 0 ]; then
-            vp run --last-details
-            (
-              cd evals
-              ../node_modules/.bin/effect-tsgo tsrs --noEmit --pretty false
-            ) > "$RUNNER_TEMP/evals-typecheck.txt" 2>&1 || true
-            cat "$RUNNER_TEMP/evals-typecheck.txt"
+            vp run --last-details || true
+            for workspace in evals scripts; do
+              (
+                cd "$workspace"
+                ../node_modules/.bin/effect-tsgo tsrs --noEmit --pretty false
+              ) > "$RUNNER_TEMP/$workspace-typecheck.txt" 2>&1 || true
+              cat "$RUNNER_TEMP/$workspace-typecheck.txt"
+            done
           fi
           exit "$status"
       - name: Upload direct typecheck diagnostics
@@ -66,6 +68,6 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: p2-typecheck-${{ github.sha }}
-          path: ${{ runner.temp }}/evals-typecheck.txt
+          path: ${{ runner.temp }}/*-typecheck.txt
           if-no-files-found: ignore
           retention-days: 7

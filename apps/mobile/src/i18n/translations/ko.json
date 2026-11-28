@@ -25,6 +25,7 @@
   "986b0873f913a840": "{organization}의 정책상 웹후크 작업을 사용할 수 없습니다.",
   "eebc538e25b09fe2": "{organization}의 정책상 브라우저 쿠키를 가져올 수 없습니다.",
   "7642a133db05f164": "{organization}의 정책은 이 컴퓨터의 로컬 서버를 다른 기기에서 여는 것을 허용하지 않습니다.",
+  "e0856d6a402ad821": "{organization}의 정책상 프로젝트의 워크트리 레이아웃 명령을 사용할 수 없습니다.",
   "39f6771b49f9b3b6": "기본값 사용",
   "45bb0e90e1c42046": "돌아왔을 때",
   "d8fa0a55446bbb0d": "캐시가 만료되기 전(베타)",
@@ -71,6 +72,7 @@
   "cd03eb1b84271c02": "에이전트",
   "bfe1a60f3f9c60fb": "턴 {turn} · {what}",
   "dfdaa6255a416140": "{turns, plural, one {최근 {turns}개 턴} other {최근 {turns}개 턴}}의 개요, {textTurns, plural, =0 {메시지 본문 없음} one {마지막 턴의 메시지 본문} other {최근 {textTurns}개 턴의 메시지 본문}}{truncated, select, yes {, 길이에 맞게 줄임} other {}}",
+  "260c6b45f52d2f27": "최근 {textTurns}개 턴에서 내 메시지와 에이전트 답변의 본문을 추가합니다.",
   "afac52a5cc2dc801": "답변을 보내지 못했습니다. 다시 시도하세요.",
   "79d776428f4d0650": "파일을 불러올 수 없습니다. 다시 연결한 뒤 시도하세요.",
   "3ea34cbb1ca5ba9b": "미리 보기가 취소되었습니다.",
@@ -1386,7 +1388,7 @@
   "ae2263d9d6e71fd8": "Preview",
   "525f2b92a20a9707": "Beta",
   "72204cfcf2944f48": "실행 중인 코딩 환경을 위한 모바일 제어 화면",
-  "30958cbc5d9ac66a": "T3 Code, 스레드",
+  "3a2290133f3ecf50": "t3-fork, Threads",
   "b8d326a59c6b0fa5": "{name} 다시 업로드",
   "3db94ecff966e631": "{name} 업로드 중, {percent}%",
   "1c79d42e902ff431": "다시 시도",
@@ -1560,7 +1562,7 @@
   "7bd3925ac9b612f5": "컨텍스트 넘겨줌",
   "49a888ab323521ae": "스레드 포크됨",
   "5d865442753ef6c2": "스레드 생성됨",
-  "3ccfbf7e86868c35": "T3 팀에 보내는 피드백",
+  "5550a9715aa710bc": "Feedback report",
   "3604d2f52be9539e": "{target} 연결",
   "646de37e0bec85f8": "도구 호출",
   "5469bba2f5569925": "제안된 계획",
@@ -1954,6 +1956,7 @@
   "4d1f68ef069c7a0b": "새 탭",
   "9c149c8c50e58e4c": "환경 새로 고침",
   "d81626aad3a95cb2": "{product}을(를) 설정하려면 T3 계정에 로그인하세요.",
+  "f4a1ba0ecc51d163": "Sends connection diagnostics to the configured collector. Traces hold timings, error types, an ID for this app session, and the app version, never your threads, prompts, or code. You can change this in Settings > About T3 Code > Diagnostics.",
   "a1b125c5ff7c2dd3": "다시 표시하지 않음",
   "b28a147f66b0e088": "연결 날짜를 알 수 없음",
   "6f0589fb1a5e38a9": "{date}에 연결됨",
@@ -2012,6 +2015,9 @@
   "782a518513f0777a": "{environment} 사용",
   "a35685d9ad9de747": "연결된 클라우드 환경 불러오는 중입니다.",
   "91ca3ba7b2f9d6b6": "추가로 연결된 클라우드 환경이 없습니다.",
+  "89bf40eb2503b6c5": "{environment}에 새 기기가 로그인했습니다",
+  "c94b5fe9ef372bc0": "{device}이(가) {product}를 통해 연결되었습니다. 본인이 아니라면 해당 컴퓨터의 T3 Code에서 설정 → 액세스에서 제거하세요.",
+  "bec67d0ed485f885": "{count, plural, other {기기 {count}대}}가 {product}를 통해 연결되었습니다. 본인이 아니라면 해당 컴퓨터의 T3 Code에서 설정 → 액세스에서 제거하세요.",
   "190165d4fad2f072": "더 이상 대기 중인 요청이 아닙니다",
   "c403db0535205f50": "만료되었거나 다른 곳에서 응답했습니다.",
   "4e3abf0ba32ed1d6": "요청이 아직 대기 중입니다. 다시 시도하세요.",
@@ -2190,9 +2196,11 @@
   "f4a6fe781a07f2aa": "충돌 보고서 복사",
   "13c5214251f7d058": "충돌 보고서",
   "b3f6c24b0bf18cfb": "충돌 보고서 보내기",
+  "18c30aa94d0a807f": "연결 진단",
+  "b90eeaff6cb86898": "When the app connects to a computer through {product}, it sends the configured diagnostics collector how long each step took, any error type, an ID for this app session, and the app version. Traces never include your threads, prompts, or code.",
   "93eb8ae0bf209025": "충돌 로그 읽는 중…",
   "4429ccae147b2b2f": "보고서를 GitHub 이슈에 붙여 넣으세요. 앱 버전, JavaScript 오류 메시지, 구성 요소 스택이 포함됩니다. 오류 메시지에 앱의 값이 인용될 수 있으므로 공유하기 전에 읽어 보세요.",
-  "58df920ec2681250": "앱이 충돌하거나 오류가 발생하면 오류 메시지, 스택 추적, 앱 버전, 기기 모델 및 OS 버전을 T3 Code 팀에 보냅니다. 실행할 때마다 시작 소요 시간도 보냅니다. 보고서에는 이 설치에 대한 임의 ID가 포함됩니다.",
+  "08fc832f050eb447": "When the app crashes or hits an error, it sends the error message, the stack trace, the app version, and the device model and OS version to the configured diagnostics collector. Each launch also sends startup timings. Reports carry a random ID for this install.",
   "9544305f2964486f": "변경 사항을 표시할 수 없습니다",
   "a488d0f5de859d6b": "변경 사항 보기를 다시 불러와 보세요.",
   "0c72282254a37568": "변경 사항 다시 시도",
@@ -2319,6 +2327,7 @@
   ],
   "17d363d5ff1f038f": "{seconds, plural, other {약 {seconds}초 남음}}",
   "bc86d0e75a37411b": "{minutes, plural, other {약 {minutes}분 남음}}",
+  "30958cbc5d9ac66a": "T3 Code, 스레드",
   "89555f39918ea6cc": "스레드 검색",
   "889266d70ae46113": "스레드 메시지를 검색하는 중…",
   "35727ced1d37da7f": "메시지에서 \"{query}\" 찾는 중.",
@@ -2585,6 +2594,7 @@
   "1e726fbe61076269": "창 넓히기",
   "4af8c6ef39e00592": "창 좁히기",
   "54940a3e03ca7fc7": "너비 {width}포인트",
+  "eb287395a09cd288": "연결 트레이스 보내기",
   "b1043ff2793170eb": "프로젝트가 이미 있습니다",
   "34d24b23043908f5": "{title}은(는) 아직 보관된 상태입니다. 나중에 다시 시도하세요.",
   "cc5e0eb3b8d438e5": "프로젝트가 추가되지 않았습니다",
@@ -2837,6 +2847,7 @@
   "dff9e061996e7b1d": "자동 병합을 사용할까요?",
   "dafc4bac6e5e37b0": "자동 병합을 끌까요?",
   "88c7a80c40bbfe56": "{layers}을(를) {kind, select, squash {스쿼시} merge {병합} rebase {리베이스} fastForward {빨리 감기} other {{method}}} 방식으로 {base}에 병합합니다. #{number} 위의 레이어는 열린 상태로 유지됩니다.",
+  "892f08d21b8e48a9": "요구 사항이 충족되면 {layers}을(를) {kind, select, squash {스쿼시} merge {병합} rebase {리베이스} fastForward {빨리 감기} other {{method}}} 방식으로 {base}에 병합합니다. 바로 병합될 수도 있습니다.",
   "700223fdcaa96bb7": "요구 사항이 충족되면 #{number}을(를) {kind, select, squash {스쿼시} merge {병합} rebase {리베이스} fastForward {빨리 감기} other {{method}}} 방식으로 병합합니다. 바로 병합될 수도 있습니다.",
   "de93a05a4db7ab76": "제공자가 이 {term, select, mr {병합 요청을} cr {변경 요청을} other {풀 리퀘스트를}} 자동으로 병합하지 않도록 중지합니다.",
   "385ba70d2783260b": "#{number}을(를) {kind, select, squash {스쿼시} merge {병합} rebase {리베이스} fastForward {빨리 감기} other {{method}}} 방식으로 {branch}에 병합합니다.",
@@ -3747,6 +3758,9 @@
   "d1d1342ccb83a14b": "기본 작업 영역",
   "369554d95bf3fc1e": "기본 권한",
   "3426d304db392999": "응답 스트리밍",
+  "89416dc66d40ef67": "Text generation",
+  "aaf4ebc8a044adb8": "AI text helpers",
+  "a79d33f820640c24": "Allow automatic titles and requested text helpers to use the configured accounts' quota or API billing. Off keeps titles local. Choose helper models in web or desktop settings; providers never switch automatically.",
   "006f2c2416a56768": "미리 보기 브라우저",
   "19e1f74805f4a1fb": "에이전트 브라우저 액세스",
   "74d09db9719594eb": "에이전트가 앱 내 미리 보기 브라우저를 사용하도록 허용합니다.",
@@ -3790,6 +3804,8 @@
   "b239ba3ce2899a3e": "또는 내 자격 증명 사용",
   "f0e6397ab4de588e": "토큰",
   "ed83b25c71c98a20": "각 프로젝트에 {tracker} {scope}을(를) 하나 이상 선택하세요. 해당 이슈는 저장소 자체 이슈와 함께 표시되며, 에이전트는 다른 {scope}을(를) 지정받지 않으면 첫 번째 {scope}에 새 이슈를 만듭니다.",
+  "99d51127f573296b": "다른 계정",
+  "8ec2c57414669b79": "두 번째 {tracker} 워크스페이스 또는 사용자를 연결합니다.",
   "ce2136b36f87b655": "설정을 변경하려면 이 환경에 연결하세요.",
   "a90a441fd0e08de7": "이 환경",
   "32fb83554cfd85b4": "받아쓰기 모델",
@@ -3869,7 +3885,7 @@
   "d85822b18e9475df": "{organization}에서 관리합니다.",
   "e2720410a76346cd": "베타: {feature}",
   "90a258fff61fd77e": "끔",
-  "f29d1dade4dde8aa": "에이전트가 T3 팀에 피드백을 보내지 않습니다.",
+  "bb0d8f8ddce41cd1": "Agents send no feedback.",
   "4060244a7079a0d2": "내가 요청할 때",
   "6884bc7f170e0d9d": "요청하면 짧은 보고서가 표시되며, 승인하면 보냅니다.",
   "e88c9d8769544731": "자동",
@@ -3877,7 +3893,7 @@
   "c8c52fccfab3ed12": "비활성 일수",
   "bd1801b4c1402c9f": "자동 정리 기본값이 서로 다릅니다",
   "a39859173ceced06": "작업 중이거나 모니터링 중인 스레드를 작업 중 섹션으로 접어 둡니다. 응답이 필요해지면 목록 맨 위로 다시 올라옵니다. 켜져 있는 동안 활성 스레드는 시간순으로 정렬되며 이동할 수 없습니다.",
-  "3a260203f2c67208": "보고서는 T3 팀에 전송됩니다. 요청한 보고서는 최근 턴의 개요와 함께 먼저 카드로 표시됩니다. 보고서와 관련된 턴의 메시지 본문을 추가하려면 카드에서 '대화 포함'을 켜세요.",
+  "1ae06dea5e8598e9": "Reports go to the configured feedback collector. A report you ask for is shown to you first in a card, with an outline of recent turns. Turn on Include the conversation there to add the messages of the turns the report is about.",
   "eb4898101556e51c": "{model}을(를) 다운로드할까요?",
   "8dde46fc67352f68": "{environment}에서 {size}를 다운로드해 받아쓰기 모델로 사용합니다.",
   "c7b23984157bfd35": "다운로드",
@@ -4206,10 +4222,9 @@
   "0c1ee94383c707e0": "보내지 않기",
   "18d144bcd97f0371": "숨기기",
   "9e8b7675aab946c3": "표시",
-  "4e0710d19dfc2e7e": "이 보고서를 T3 팀에 보낼까요?",
+  "4160a8cfe3cfffe2": "Send this report to the configured feedback collector?",
   "bddfc683c21e1362": "이 내용만 이 컴퓨터에서 전송됩니다. 보내기를 탭하기 전에는 아무것도 전송되지 않습니다.",
   "bf19826f81484328": "대화 포함",
-  "260c6b45f52d2f27": "최근 {textTurns}개 턴에서 내 메시지와 에이전트 답변의 본문을 추가합니다.",
   "ddb7e6f8ce99e657": "이 컴퓨터에서 에이전트를 실행할 수 있는 사람만 보고서를 보내거나 거절할 수 있습니다.",
   "433e4a9af4b69ebb": "다음 메시지는 새 세션을 시작합니다. 에이전트는 이 스레드의 이전 메시지를 보지 못합니다.",
   "e1189d2e582b008d": "현재 세션 유지",
@@ -4323,14 +4338,6 @@
     },
     " 앱이 닫혔습니다"
   ],
-  "705cf2b2ee4e0e42": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " 앱이 페이지를 벗어나 중지되었습니다"
-  ],
   "796b81c4875c4feb": [
     {
       "i": 1,
@@ -4344,6 +4351,14 @@
       "v": "v"
     },
     " 서버가 필요합니다. 사용하려면 서버를 업데이트하세요."
+  ],
+  "705cf2b2ee4e0e42": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " 앱이 페이지를 벗어나 중지되었습니다"
   ],
   "5ef18e4d39b398bf": [
     {
@@ -4699,9 +4714,10 @@
   "841768cdf6a3e423": "{guestName}님은 게스트입니다",
   "067b782aacaa9d25": "게스트 메시지를 보낼 수 없습니다",
   "60d6f8a9116a7c68": "게스트 메시지를 닫을 수 없습니다",
+  "6ceb8175f4afa0b4": "Sending to {provider} authorizes API charges for this guest request. Personal subscriptions and unknown authentication cannot be used.",
   "ed5eb75060e6513f": "{guestName}님의 메시지 닫기",
-  "ff6dc3d7fe9f15af": "보내기",
-  "438efc8205a48969": "{guestName}님의 메시지 보내기",
+  "727312a9c349fa2f": "Send with API billing",
+  "84e27f8ae1bab9a2": "Send message from {guestName} with API billing",
   "1420d99bb8a413c3": "새 링크를 만들기 전에 스레드에서 대기 중인 게스트 메시지를 보내거나 닫으세요.",
   "8ed7a1b5a77327f4": "게스트 메시지가 대기 중입니다",
   "cf3490a604e44d31": "게스트 링크를 만들 수 없습니다.",
@@ -4782,10 +4798,10 @@
   "c11a66f71057f074": "프롬프트 텍스트에 \"ultrathink\"가 포함되어 있습니다. 이 옵션을 변경하려면 제거하세요.",
   "b589c01784b9a88c": "모델 찾기",
   "9b0277205d8a9b04": "모든 제공자",
-  "72ae7e7c5ca1c5fc": "즐겨찾기만",
   "279ab25bdca98778": "스레드 설정",
   "0ef86daa831dde67": "스레드 설정 취소",
   "cb27bc9ea63671c0": "모델 필터",
+  "72ae7e7c5ca1c5fc": "즐겨찾기만",
   "441bfc4afe4b5760": "제공자",
   "33c68c5151a81e31": "레거시 모델 표시",
   "ce9438608fd47e03": "저장",
@@ -5250,6 +5266,8 @@
   "cd5d90cbbfae32f6": "녹음 중 {time}",
   "6236e2f587bc4eb4": "받아쓰는 중",
   "4e430d5ea01c249b": "답변을 보낼 수 없습니다",
+  "a3c43735e1a81498": "{title}의 이유",
+  "bfad234f016cfa3f": "이유를 한 문장으로 적어 주세요. 어떤 답변을 고르든 함께 전달됩니다.",
   "e721a8b98f44d5f7": "먼저 에이전트에게 묻기",
   "e39f89c909df4db0": "실행을 재개할 수 없습니다",
   "28c9dd162825c117": "이 실행을 취소할까요?",
@@ -5276,6 +5294,14 @@
     " ",
     "질문"
   ],
+  "e114d37b32ab0dc7": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    "에는 이유가 필요합니다."
+  ],
   "9de4e24c9273b496": "이 연결로는 실행을 볼 수 있지만 답변할 수는 없습니다.",
   "6dac41769b114edf": [
     {
@@ -5300,6 +5326,38 @@
   "89102905bf09b0e8": "실시간 보기",
   "eea0013efc9e4339": "대화 기록",
   "ba8337dca3232880": "실행 열기",
+  "235902a19e95833b": [
+    "나,",
+    " ",
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    }
+  ],
+  "3759768c5d342c22": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    " ",
+    "답변됨"
+  ],
+  "8afa4fbe16f95bcf": [
+    {
+      "i": 1,
+      "k": "_gt_value_1",
+      "v": "v"
+    },
+    ",",
+    " ",
+    {
+      "i": 2,
+      "k": "_gt_value_2",
+      "v": "v"
+    }
+  ],
   "cab70ed0237438ef": "단계를 불러오는 중…",
   "30a5be40eb956663": "작업 중",
   "edc8f6e9720f4eda": "슬립 중",
@@ -5307,6 +5365,8 @@
   "063173aa16052cb9": "진행 중",
   "3ba4cf953dd20f22": "실패",
   "e777db2880f53a46": "응답 없음",
+  "0f93532dd76391fc": "내 답변: {choice}",
+  "7e1fd2eb570a372b": "{who}의 답변: {choice}",
   "34f59bbbead0b97f": "{names} 외 {count}개",
   "ac1556f6ce89a5ea": "{count}개 병렬",
   "e197c4963bacc746": "{count}개 실행 중",
@@ -5319,6 +5379,7 @@
   "f25af5332ffc3734": "확인이 필요한 항목이 없습니다.",
   "c3f0119b8d6231f8": "실행 중인 항목이 없습니다.",
   "33028dfc1229eaa6": "아직 실행이 없습니다.",
+  "e4d1316c85ed7066": "이 유형의 질문이 없습니다.",
   "156ff7b625287a1e": "건너뛴 항목 숨기기",
   "69b985b97ab45e6b": "건너뛴 항목 {count}개 표시",
   "8f6589c9e0ac5d4e": "연결된 환경 없음",
@@ -5326,8 +5387,8 @@
   "b9aae2f7cdb1a379": "아직 워크플로 실행이 없습니다",
   "ace8fc1c643cf9f6": "워크플로는 에이전트, 코드, 일정, 사용자에게 묻는 질문을 다시 시작해도 유지되는 하나의 실행으로 묶습니다. 컴퓨터에서 워크플로 → 정의로 이동해 작성하세요.",
   "fc9c3a00cfc18b55": "모든 유형",
-  "e4d1316c85ed7066": "이 유형의 질문이 없습니다.",
   "45a94c724845ec1d": "기타",
+  "fceb81aa6685fb47": "채팅",
   "86798f07ba2d7f4d": "이슈 검색",
   "484cd83bb303bab8": "풀 리퀘스트 검색",
   "75ed31fcea4f741a": "이슈 필터",
@@ -5361,7 +5422,6 @@
   "f03ba5bbef74ca6d": "이슈",
   "ee0df48be7144de4": "워크플로",
   "724eacadecd3a4cf": "사용량",
-  "fceb81aa6685fb47": "채팅",
   "f1bb8f9323639c63": "PR",
   "a3bd0ffad2733714": "검토 가이드",
   "399447461c149bb1": "다시 연결하거나 쓰기 권한이 있는 사람에게 다시 시도를 요청하세요.",
@@ -5612,60 +5672,5 @@
   "ad208e3e32c85029": "모두 숨기기",
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "채팅의 도구 호출",
-  "8d545d54c0a9e950": "에이전트가 실행하는 명령, 편집, 검색을 숨깁니다. 성공한 항목 숨기기는 실패를 남겨 둡니다. Zen은 최종 답변만 표시합니다. 승인, 질문, 오류는 항상 표시됩니다.",
-  "99d51127f573296b": "다른 계정",
-  "8ec2c57414669b79": "두 번째 {tracker} 워크스페이스 또는 사용자를 연결합니다.",
-  "892f08d21b8e48a9": "요구 사항이 충족되면 {layers}을(를) {kind, select, squash {스쿼시} merge {병합} rebase {리베이스} fastForward {빨리 감기} other {{method}}} 방식으로 {base}에 병합합니다. 바로 병합될 수도 있습니다.",
-  "89bf40eb2503b6c5": "{environment}에 새 기기가 로그인했습니다",
-  "c94b5fe9ef372bc0": "{device}이(가) {product}를 통해 연결되었습니다. 본인이 아니라면 해당 컴퓨터의 T3 Code에서 설정 → 액세스에서 제거하세요.",
-  "bec67d0ed485f885": "{count, plural, other {기기 {count}대}}가 {product}를 통해 연결되었습니다. 본인이 아니라면 해당 컴퓨터의 T3 Code에서 설정 → 액세스에서 제거하세요.",
-  "18c30aa94d0a807f": "연결 진단",
-  "eb287395a09cd288": "연결 트레이스 보내기",
-  "6787f93bbf6ce0b6": "T3 Code 팀이 연결 문제를 해결하는 데 도움이 됩니다. 트레이스에는 소요 시간, 오류 유형, 이 앱 세션의 ID, 앱 버전이 포함되며 스레드, 프롬프트, 코드는 포함되지 않습니다. 설정 > T3 Code 정보 > 진단에서 변경할 수 있습니다.",
-  "0b1e4aecbd38e0cf": "앱이 {product}를 통해 컴퓨터에 연결하면 각 단계에 걸린 시간, 오류 유형, 이 앱 세션의 ID, 앱 버전을 T3 Code 팀에 보냅니다. 트레이스에는 스레드, 프롬프트, 코드가 포함되지 않습니다.",
-  "e0856d6a402ad821": "{organization}의 정책상 프로젝트의 워크트리 레이아웃 명령을 사용할 수 없습니다.",
-  "e114d37b32ab0dc7": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    "에는 이유가 필요합니다."
-  ],
-  "7e1fd2eb570a372b": "{who}의 답변: {choice}",
-  "a3c43735e1a81498": "{title}의 이유",
-  "bfad234f016cfa3f": "이유를 한 문장으로 적어 주세요. 어떤 답변을 고르든 함께 전달됩니다.",
-  "3759768c5d342c22": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    " ",
-    "답변됨"
-  ],
-  "8afa4fbe16f95bcf": [
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    },
-    ",",
-    " ",
-    {
-      "i": 2,
-      "k": "_gt_value_2",
-      "v": "v"
-    }
-  ],
-  "0f93532dd76391fc": "내 답변: {choice}",
-  "235902a19e95833b": [
-    "나,",
-    " ",
-    {
-      "i": 1,
-      "k": "_gt_value_1",
-      "v": "v"
-    }
-  ]
+  "8d545d54c0a9e950": "에이전트가 실행하는 명령, 편집, 검색을 숨깁니다. 성공한 항목 숨기기는 실패를 남겨 둡니다. Zen은 최종 답변만 표시합니다. 승인, 질문, 오류는 항상 표시됩니다."
 }
