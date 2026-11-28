@@ -502,7 +502,7 @@ describe("t3-fork pair", () => {
           if (Exit.isFailure(exit)) {
             assert.include(
               String(Cause.squash(exit.cause)),
-              `t3@0.0.45 pair --base-dir ${baseDir}`,
+              `t3-fork@0.0.45 pair --base-dir ${baseDir}`,
             );
           }
         }),

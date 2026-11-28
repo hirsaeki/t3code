@@ -2492,9 +2492,38 @@ describe("UsageService", () => {
       const antigravityA = NodePath.join(home, "antigravity-a");
       const antigravityB = NodePath.join(home, "antigravity-b");
       yield* Effect.promise(async () => {
-        await NodeFSP.mkdir(opencode);
+        const messageDir = NodePath.join(opencode, "storage", "message", "session-1");
+        await NodeFSP.mkdir(messageDir, { recursive: true });
+        await NodeFSP.writeFile(
+          NodePath.join(messageDir, "msg-alias.json"),
+          encodeUnknownJsonString({
+            role: "assistant",
+            modelID: "example-model",
+            sessionID: "session-1",
+            time: { created: Date.parse("2026-08-01T10:00:00Z") },
+            tokens: { input: 10, output: 5 },
+          }),
+        );
         await NodeFSP.symlink(opencode, opencodeAlias, "junction");
         await NodeFSP.mkdir(conversations);
+        const db = new NodeSqlite.DatabaseSync(NodePath.join(conversations, "alias.db"));
+        try {
+          db.exec("CREATE TABLE steps (idx INTEGER, metadata BLOB)");
+          db.prepare("INSERT INTO steps VALUES (?, ?)").run(
+            0,
+            new Uint8Array([
+              0x4a,
+              4,
+              0x10,
+              100,
+              0x18,
+              7,
+              ...Buffer.from("420608a087b7d306", "hex"),
+            ]),
+          );
+        } finally {
+          db.close();
+        }
         await NodeFSP.mkdir(antigravityA);
         await NodeFSP.mkdir(antigravityB);
         await NodeFSP.symlink(
@@ -2528,6 +2557,17 @@ describe("UsageService", () => {
         );
       assert.strictEqual(sourcesFor("opencode").length, 1);
       assert.strictEqual(sourcesFor("antigravity").length, 1);
+      for (const [provider, outputTokens] of [
+        ["opencode", 5],
+        ["antigravity", 7],
+      ] as const) {
+        assert.strictEqual(
+          summary.buckets
+            .filter((bucket) => bucket.provider === provider)
+            .reduce((sum, bucket) => sum + bucket.totals.outputTokens, 0),
+          outputTokens,
+        );
+      }
       assert.strictEqual(
         sourcesFor("opencode")[0]?.fingerprint.resolvedHomePath,
         opaqueUsageIdentifier(yield* Effect.promise(() => NodeFSP.realpath(opencode))),
@@ -3022,10 +3062,21 @@ describe("UsageService", () => {
         yield* Effect.gen(function* () {
           // With nothing persisted, the first answer is a full scan.
           const service = yield* UsageService.make;
-          const loop = NodePath.join(NodePath.dirname(transcript), "loop.jsonl");
-          yield* Effect.promise(() => NodeFSP.symlink(loop, loop, "junction"));
-          assert.strictEqual(claude(yield* service.readSummary(provisional))?.status, "partial");
-          yield* Effect.promise(() => NodeFSP.rm(loop));
+          const unreadable = NodePath.join(NodePath.dirname(transcript), "unreadable.jsonl");
+          yield* Effect.promise(() => NodeFSP.writeFile(unreadable, claudeLine(2, 7)));
+          const native = yield* Effect.promise(() =>
+            vi.importActual<typeof NodeFSP>("node:fs/promises"),
+          );
+          {
+            using _open = vi.spyOn(NodeFSP, "open").mockImplementation(async (...args) => {
+              if (args[0] === unreadable) {
+                throw Object.assign(new Error("Transcript is unreadable"), { code: "EACCES" });
+              }
+              return native.open(...args);
+            });
+            assert.strictEqual(claude(yield* service.readSummary(provisional))?.status, "partial");
+          }
+          yield* Effect.promise(() => NodeFSP.rm(unreadable));
           // A scan that missed a path covers nothing, so this is a full scan too.
           assert.isUndefined(claude(yield* service.readSummary(provisional))?.refreshing);
           yield* service.awaitPersisted;

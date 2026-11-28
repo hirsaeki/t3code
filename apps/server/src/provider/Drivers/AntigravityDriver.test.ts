@@ -77,12 +77,11 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
   const baseEnv = yield* HostProcess.Environment;
   const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-antigravity-driver-" });
   const instanceId = options.instanceId ?? ProviderInstanceId.make("antigravity");
-  const stateDir = path.join(root, "state");
   const mockAgentPath = yield* path.fromFileUrl(
     new URL("../../../scripts/acp-mock-agent.ts", import.meta.url),
   );
   const requestLog = path.join(root, "requests.jsonl");
-  const directories = yield* resolveAntigravityInstanceDirectories(stateDir, instanceId);
+  const directories = yield* resolveAntigravityInstanceDirectories(config.stateDir, instanceId);
   const profileDirectory = directories.profile;
   const instancePath = `${path.join(root, "instance-bin")}:${baseEnv.PATH ?? ""}`;
 
@@ -242,7 +241,6 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
     ].map((variable) => ({ ...variable, sensitive: false })),
   }).pipe(
     Effect.provide(layerInstallation),
-    Effect.provideService(ServerConfig.ServerConfig, { ...config, stateDir }),
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, observedSpawner),
   );
   const refresh = instance.refreshModels;

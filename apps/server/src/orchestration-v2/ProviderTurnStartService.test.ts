@@ -1271,6 +1271,11 @@ function makeLocalCommandHarness(input: {
           }),
         ),
   );
+  const canExecuteGuestRequest = vi.fn<
+    NonNullable<
+      ProviderAdapterRegistry.ProviderAdapterRegistryV2["Service"]["canExecuteGuestRequest"]
+    >
+  >(() => Effect.succeed(input.guestExecutionAllowed === true));
   const writeIfRunCurrent = vi.fn<EventSink.EventSinkV2["Service"]["writeIfRunCurrent"]>(
     ({ events: incoming, activeAttemptId, expectedStatus }) =>
       "writeFailure" in input
@@ -1444,7 +1449,7 @@ function makeLocalCommandHarness(input: {
         }),
         Layer.mock(ProviderAuthService.ProviderAuthService)({ tryHandlePromptCommand }),
         Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
-          canExecuteGuestRequest: () => Effect.succeed(input.guestExecutionAllowed === true),
+          canExecuteGuestRequest,
         }),
         Layer.mock(RunExecutionService.RunExecutionServiceV2)({
           startRootRun,
@@ -1483,6 +1488,7 @@ function makeLocalCommandHarness(input: {
     prepareProviderHandoff,
     interruptTurn,
     tryHandlePromptCommand,
+    canExecuteGuestRequest,
     events,
     oldInstanceId,
     newInstanceId,
@@ -2502,6 +2508,7 @@ effectIt.effect.each([
 
       yield* harness.start;
 
+      expect(harness.canExecuteGuestRequest).not.toHaveBeenCalled();
       expect(harness.open).toHaveBeenCalledWith(
         expect.objectContaining({ runtimePolicy: expect.objectContaining({ runtimeMode }) }),
       );
@@ -3648,6 +3655,8 @@ effectIt.effect("rechecks the original guest approval for automatic recovery mes
     const current = projection.runs[0]!;
     const originalId = RunId.make("original-guest-run");
     const originalMessageId = MessageId.make("original-guest-message");
+    const usageContinuationId = RunId.make("guest-usage-continuation");
+    const manualContinuationId = RunId.make("guest-manual-continuation");
     harness.setProjection({
       ...projection,
       runs: [
@@ -3658,7 +3667,17 @@ effectIt.effect("rechecks the original guest approval for automatic recovery mes
           status: "failed",
           userMessageId: originalMessageId,
         },
-        { ...current, restartContinuationOfRunId: originalId },
+        {
+          ...current,
+          id: usageContinuationId,
+          usageLimitContinuationOfRunId: originalId,
+        },
+        {
+          ...current,
+          id: manualContinuationId,
+          manualContinuationOfRunId: usageContinuationId,
+        },
+        { ...current, restartContinuationOfRunId: manualContinuationId },
       ],
       messages: [
         ...projection.messages,
@@ -3686,20 +3705,55 @@ effectIt.effect("rechecks the original guest approval for automatic recovery mes
   }),
 );
 
-effectIt.effect("starts an explicitly approved guest request on a verified API account", () =>
-  Effect.gen(function* () {
-    const harness = makeLocalCommandHarness({
-      text: "Message from guest Sam, sent by the owner: review this change",
-      guest: {
-        guestMessageId: GuestMessageId.make("approved-guest"),
-        name: "Sam",
-        text: "Review this change",
-        apiBillingProviderInstanceId: ProviderInstanceId.make("codex-personal"),
-      },
-      guestExecutionAllowed: true,
-      sideChat: { contextRun: "current" },
-    });
-    yield* harness.start;
-    expect(harness.startTurn).toHaveBeenCalledTimes(1);
-  }),
+effectIt.effect.each(["current", "delivered"] as const)(
+  "starts an explicitly approved guest request on a verified API account (%s)",
+  (contextRun) =>
+    Effect.gen(function* () {
+      const harness = makeLocalCommandHarness({
+        text: "Message from guest Sam, sent by the owner: review this change",
+        guest: {
+          guestMessageId: GuestMessageId.make("approved-guest"),
+          name: "Sam",
+          text: "Review this change",
+          apiBillingProviderInstanceId: ProviderInstanceId.make("codex-personal"),
+        },
+        guestExecutionAllowed: true,
+        sideChat: { contextRun },
+      });
+      yield* harness.start;
+      expect(harness.startTurn).toHaveBeenCalledTimes(1);
+      expect(harness.canExecuteGuestRequest.mock.calls).toEqual([
+        [harness.newInstanceId, { fresh: true }],
+        [harness.newInstanceId, { fresh: true }],
+      ]);
+    }),
+);
+
+effectIt.effect.each(["current", "delivered"] as const)(
+  "refreshes guest authentication again before the provider send (%s)",
+  (contextRun) =>
+    Effect.gen(function* () {
+      const harness = makeLocalCommandHarness({
+        text: "Message from guest Sam, sent by the owner: review this change",
+        guest: {
+          guestMessageId: GuestMessageId.make("revoked-guest"),
+          name: "Sam",
+          text: "Review this change",
+          apiBillingProviderInstanceId: ProviderInstanceId.make("codex-personal"),
+        },
+        sideChat: { contextRun },
+      });
+      let refreshes = 0;
+      harness.canExecuteGuestRequest.mockImplementation((_instanceId, options) =>
+        Effect.sync(() => options?.fresh !== true || ++refreshes === 1),
+      );
+      yield* harness.start;
+      expect(harness.open).toHaveBeenCalledTimes(1);
+      expect(harness.startRootRun).toHaveBeenCalledTimes(1);
+      expect(harness.canExecuteGuestRequest.mock.calls).toEqual([
+        [harness.newInstanceId, { fresh: true }],
+        [harness.newInstanceId, { fresh: true }],
+      ]);
+      expect(harness.startTurn).not.toHaveBeenCalled();
+    }),
 );

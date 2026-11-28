@@ -730,24 +730,35 @@ export const layer: Layer.Layer<
       );
       let guest = providerMessage.context?.guest;
       // Recovery and Resume may send a new message while continuing the guest's original request.
-      let source = run;
-      const visited = new Set<RunId>();
-      while (guest === undefined) {
-        const sourceId =
-          source.restartContinuationOfRunId ??
-          source.manualContinuationOfRunId ??
-          source.usageLimitContinuationOfRunId;
-        if (sourceId === undefined || visited.has(sourceId)) break;
-        visited.add(sourceId);
-        const previous = projection.runs.find((candidate) => candidate.id === sourceId);
-        if (previous === undefined) break;
-        const previousMessage =
-          projection.messages.find((candidate) => candidate.id === previous.userMessageId) ??
-          (yield* projectionStore.getThreadRecords(run.threadId, ["messages"], {
-            messageIds: [previous.userMessageId],
-          })).messages[0];
-        guest = previousMessage?.context?.guest;
-        source = previous;
+      if (
+        guest === undefined &&
+        (run.restartContinuationOfRunId ??
+          run.manualContinuationOfRunId ??
+          run.usageLimitContinuationOfRunId) !== undefined
+      ) {
+        const runsById = new Map(projection.runs.map((candidate) => [candidate.id, candidate]));
+        const messagesById = new Map(
+          projection.messages.map((candidate) => [candidate.id, candidate]),
+        );
+        let source = run;
+        const visited = new Set<RunId>();
+        while (guest === undefined) {
+          const sourceId =
+            source.restartContinuationOfRunId ??
+            source.manualContinuationOfRunId ??
+            source.usageLimitContinuationOfRunId;
+          if (sourceId === undefined || visited.has(sourceId)) break;
+          visited.add(sourceId);
+          const previous = runsById.get(sourceId);
+          if (previous === undefined) break;
+          const previousMessage =
+            messagesById.get(previous.userMessageId) ??
+            (yield* projectionStore.getThreadRecords(run.threadId, ["messages"], {
+              messageIds: [previous.userMessageId],
+            })).messages[0];
+          guest = previousMessage?.context?.guest;
+          source = previous;
+        }
       }
       const guestBillingAllowed = (fresh: boolean) =>
         guest === undefined
@@ -2226,7 +2237,7 @@ export const layer: Layer.Layer<
       const retryHandoffIds = new Set(retryHandoff.handoffs.map((handoff) => handoff.id));
       const startWithHandoffs = Effect.fn("ProviderTurnStartService.startWithHandoffs")(
         function* (turnInput: Parameters<typeof session.startTurn>[0], compact = false) {
-          if (!(yield* guestBillingAllowed(false))) {
+          if (!(yield* guestBillingAllowed(true))) {
             return yield* new ProviderAdapter.ProviderAdapterTurnStartError({
               driver: session.driver,
               threadId: run.threadId,
@@ -2371,9 +2382,10 @@ export const layer: Layer.Layer<
               }),
         ),
       );
-      const deliverySession = carriesPendingContext
-        ? makeDeliverySession(session, startWithHandoffs)
-        : session;
+      const deliverySession =
+        carriesPendingContext || guest !== undefined
+          ? makeDeliverySession(session, startWithHandoffs)
+          : session;
       return runExecution.startRootRun({
         commandId: CommandId.make(`command:effect:provider-turn.start:${run.id}`),
         appThread: projection.thread,

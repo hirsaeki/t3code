@@ -330,6 +330,9 @@ describe.skipIf(HostProcess.Platform.defaultValue() !== "linux")("install.sh t3 
       expect(await NodeFSP.readFile(link, "utf8")).toBe(
         launcherScript(NodePath.join(home, "runtime/versions/1.2.3/t3")),
       );
+      expect(await NodeFSP.readFile(NodePath.join(home, "runtime/launchers"), "utf8")).toBe(
+        `${await NodeFSP.realpath(binDir)}/t3-fork\n`,
+      );
     } finally {
       await NodeFSP.rm(root, { recursive: true, force: true });
     }

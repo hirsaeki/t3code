@@ -24,6 +24,7 @@ it.effect("purges only retired account caches and never reads credentials or pri
     ];
     const nativeCredentials = path.join(host.paths.stateDir, "native-credentials.json");
     yield* fs.writeFileString(nativeCredentials, "native-secret");
+    const preservedEntries = (yield* fs.readDirectory(host.paths.stateDir)).toSorted();
     for (const name of names) {
       yield* fs.writeFileString(path.join(host.paths.stateDir, name), "malformed-personal-cache");
     }
@@ -67,9 +68,10 @@ it.effect("purges only retired account caches and never reads credentials or pri
     yield* fs.writeFileString(path.join(host.paths.stateDir, names[2]!), "legacy-data");
     yield* accounts.invalidate(ProviderInstanceId.make("cursor"));
     yield* accounts.awaitPersisted;
-    assert.deepStrictEqual(yield* fs.readDirectory(host.paths.stateDir), [
-      "native-credentials.json",
-    ]);
+    assert.deepStrictEqual(
+      (yield* fs.readDirectory(host.paths.stateDir)).toSorted(),
+      preservedEntries,
+    );
     assert.strictEqual(yield* fs.readFileString(nativeCredentials), "native-secret");
   }).pipe(
     Effect.scoped,
