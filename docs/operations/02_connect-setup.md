@@ -38,8 +38,8 @@ Enable Clerk's Native API, add `t3-fork-dev://app/` and `t3-fork://app/` to the 
 
 In Clerk **Native applications > Allowlist for mobile SSO redirect**, allow each variant's callback:
 
-| Variant     | Callback                                      |
-| ----------- | --------------------------------------------- |
+| Variant     | Callback                                       |
+| ----------- | ---------------------------------------------- |
 | Development | `clerk://com.hirsaeki.t3fork.dev.callback`     |
 | Preview     | `clerk://com.hirsaeki.t3fork.preview.callback` |
 | Production  | `clerk://com.hirsaeki.t3fork.callback`         |
