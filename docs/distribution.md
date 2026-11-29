@@ -29,6 +29,13 @@ unless both `T3_FORK_EXPO_PROJECT_ID` and `T3CODE_MOBILE_UPDATES_ENABLED=1` are 
 Apple signing team, or associated domain is supplied as a default. Store publication requires the
 operator's accounts; these source changes do not imply that a fork App Store listing exists.
 
+The web app's `public/.well-known/apple-app-site-association.json` and `assetlinks.json` ship with
+empty association lists. To enable mobile thread links, populate them before deploying the hosted
+web app with your own Apple team and fork bundle IDs, and Android package IDs and signing-certificate
+SHA-256 fingerprints. Serve them on the domain configured by `T3_FORK_APP_HOST`; the environment
+variables do not generate these files. Passkey association on `T3_FORK_PASSKEY_RP_ID` is configured
+separately with the authentication provider.
+
 ## Artifact license coverage
 
 The npm launcher and every staged runtime carry the root MIT `LICENSE`. The archive root's
