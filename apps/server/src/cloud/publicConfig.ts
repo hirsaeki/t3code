@@ -114,9 +114,6 @@ export const hostedAppUrlConfig = makePublicValueConfig(
   DEFAULT_HOSTED_APP_URL,
 ).pipe(Config.mapEffect(validateHostedAppUrl));
 
-/** A fork uses an explicitly configured approval service for every release channel. */
-export const agentApprovalAppUrlConfig = hostedAppUrlConfig;
-
 function validateHostedAppUrl(value: string) {
   try {
     const url = new URL(value);

@@ -82,11 +82,10 @@ const layerOrchestration = Layer.mergeAll(
   layerDatabase,
   ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
   EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
-  ProviderReplayHarness.layerWithRegistry(
-    { name: "guest-share-service" },
-    layerApiProvider,
-    { databaseLayer: layerDatabase, runEffectWorker: false },
-  ),
+  ProviderReplayHarness.layerWithRegistry({ name: "guest-share-service" }, layerApiProvider, {
+    databaseLayer: layerDatabase,
+    runEffectWorker: false,
+  }),
 );
 
 // The Connect hostname the fake tunnel reports. Tests set it to null to simulate an unlink.
