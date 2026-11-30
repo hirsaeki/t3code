@@ -1,5 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { T, useGT, Var } from "gt-react-native";
+import { T, useGT, useMessages, Var } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import {
   isAtomCommandInterrupted,
@@ -9,9 +9,15 @@ import {
 import {
   AuthProvidersManageScope,
   isManagedDriverAllowed,
+  isManagedSettingPath,
+  PROVIDER_DISPLAY_NAMES,
   type ProviderAuthResponse,
   type ServerProvider,
 } from "@t3tools/contracts";
+import {
+  PROVIDER_AUTOMATION_NOTICE,
+  providerAutomationDetail,
+} from "@t3tools/client-runtime/provider-automation-copy";
 import { useAtomValue } from "@effect/atom-react";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, TextInput, useWindowDimensions, View } from "react-native";
@@ -29,12 +35,13 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { environmentPresentations } from "../../state/presentation";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
-import { useEnvironmentsWithScope } from "../../state/session";
+import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { ListActionRow as SettingsActionRow } from "../../components/ui/ListActionRow";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { SettingsScreen } from "./components/SettingsScreen";
 import { SettingsSection } from "./components/SettingsSection";
+import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { AddClaudeAccount, ClaudeAccount } from "./ClaudeAccounts";
 import { CLAUDE_DRIVER } from "./claude-accounts";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
@@ -122,7 +129,62 @@ function EnvironmentProviders({
         <ClaudeAccount key={provider.instanceId} environment={environment} provider={provider} />
       ))}
       {canAddClaude ? <AddClaudeAccount environment={environment} /> : null}
+      <ProviderAutomationSettings environment={environment} providers={providers} />
     </>
+  );
+}
+
+function ProviderAutomationSettings({
+  environment,
+  providers,
+}: {
+  readonly environment: SettingsTarget;
+  readonly providers: ReadonlyArray<ServerProvider>;
+}) {
+  const gt = useGT();
+  const messages = useMessages();
+  const update = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: true });
+  const drivers = [...new Set(providers.map((provider) => provider.driver))];
+  const policy = environment.serverConfig.managedPolicy;
+  const managed = isManagedSettingPath(policy, "providerAutomationRelaxed");
+  const settings = environment.serverConfig.settings;
+  return (
+    <View className="gap-2 py-4">
+      <Text className="px-4 text-base font-t3-bold text-foreground">
+        {gt("Automation policy")}
+      </Text>
+      <Text className="px-4 text-xs text-foreground-muted">
+        {messages(PROVIDER_AUTOMATION_NOTICE)}
+      </Text>
+      {managed ? (
+        <Text className="px-4 text-xs text-foreground-muted">
+          {gt("Managed by {organization}.", { organization: policy?.organization ?? "" })}
+        </Text>
+      ) : null}
+      {drivers.map((driver) => (
+        <SettingsSwitchRow
+          key={driver}
+          label={gt("Relax precautionary restrictions for {provider}", {
+            provider: PROVIDER_DISPLAY_NAMES[driver] ?? driver,
+          })}
+          subtitle={providerAutomationDetail(driver, messages)}
+          value={settings.providerAutomationRelaxed[driver] === true}
+          disabled={managed}
+          onValueChange={(value) => {
+            if (
+              managed ||
+              !readEnvironmentScope(environment.environmentId, AuthProvidersManageScope)
+            ) {
+              return;
+            }
+            void update({
+              environmentId: environment.environmentId,
+              input: { patch: { providerAutomationRelaxed: { [driver]: value } } },
+            });
+          }}
+        />
+      ))}
+    </View>
   );
 }
 

@@ -54,7 +54,6 @@ const KIRO_BUILT_IN_MODELS: ReadonlyArray<ServerProviderModel> = [
     capabilities: EMPTY_CAPABILITIES,
   },
 ];
-const KIRO_API_KEY_ENV = "KIRO_API_KEY";
 const VERSION_PROBE_TIMEOUT_MS = 10_000;
 
 /**
@@ -141,7 +140,6 @@ const decodeKiroWhoami = Schema.decodeUnknownOption(KiroWhoami);
  */
 export function kiroAuthFromWhoami(
   output: { readonly code: number; readonly stdout: string } | undefined,
-  environment: NodeJS.ProcessEnv,
 ): ServerProviderAuth {
   if (output === undefined) return { status: "unknown" };
   if (output.code !== 0) {
@@ -151,11 +149,14 @@ export function kiroAuthFromWhoami(
   }
   const firstLine = output.stdout.trimStart().split("\n", 1)[0] ?? "";
   const account = Option.getOrUndefined(decodeKiroWhoami(firstLine.trim()));
-  if (account?.accountType === "ApiKey" || environment[KIRO_API_KEY_ENV]?.trim()) {
+  // A browser session takes precedence over KIRO_API_KEY. Only the CLI's
+  // effective account can establish that a request uses API-key authentication.
+  if (account?.accountType === "ApiKey") {
     return { status: "authenticated", type: "api_key", label: "Kiro API key" };
   }
   return {
     status: "authenticated",
+    ...(account?.accountType ? { type: account.accountType } : {}),
     label: "Kiro account",
     ...(account?.email ? { email: account.email } : {}),
   };
@@ -416,7 +417,6 @@ export const checkKiroProviderStatus = Effect.fn("checkKiroProviderStatus")(func
   );
   const auth = kiroAuthFromWhoami(
     Result.isSuccess(whoamiResult) ? Option.getOrUndefined(whoamiResult.success) : undefined,
-    environment,
   );
   if (auth.status === "unauthenticated") {
     return snapshot(settings, checkedAt, {

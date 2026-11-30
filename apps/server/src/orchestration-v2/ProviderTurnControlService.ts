@@ -23,6 +23,8 @@ import * as McpAppModelContext from "../mcpApps/McpAppModelContext.ts";
 import * as EventSink from "./EventSink.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
+import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
+import { executionOriginForMessage } from "./providerExecution.ts";
 
 const yieldToRuntime = Effect.yieldNow.pipe(
   Effect.andThen(
@@ -118,12 +120,14 @@ export const layer: Layer.Layer<
   | McpAppModelContext.McpAppModelContext
   | ProjectionStore.ProjectionStoreV2
   | ProviderSessionManager.ProviderSessionManagerV2
+  | ProviderAdapterRegistry.ProviderAdapterRegistryV2
 > = Layer.effect(
   ProviderTurnControlServiceV2,
   Effect.gen(function* () {
     const eventSink = yield* EventSink.EventSinkV2;
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     const sessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+    const providerAdapters = yield* ProviderAdapterRegistry.ProviderAdapterRegistryV2;
     const mcpAppModelContext = yield* McpAppModelContext.McpAppModelContext;
 
     const load = Effect.fn("ProviderTurnControlService.load")(function* (input: {
@@ -452,6 +456,22 @@ export const layer: Layer.Layer<
             mcpAppModelContext,
             input.threadId,
           );
+          const thread = yield* projections.getThread(input.threadId);
+          const denied = yield* providerAdapters.executionDenial?.(loaded.session.value.instanceId, {
+            origin: executionOriginForMessage(thread, message),
+            binding: message.context?.executionBinding,
+            model: input.modelSelection?.model ?? run.modelSelection.model,
+            cwd: loaded.session.value.providerSession.cwd,
+            fresh: true,
+          }) ?? Effect.succeed(undefined);
+          if (denied !== undefined) {
+            return yield* new ProviderTurnControlError({
+              threadId: input.threadId,
+              operation: "steer",
+              providerTurnId: input.providerTurnId,
+              cause: new Error(denied),
+            });
+          }
           yield* loaded.session.value
             .steerTurn({
               threadId: input.threadId,

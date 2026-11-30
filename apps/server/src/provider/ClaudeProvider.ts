@@ -47,6 +47,7 @@ import {
   type ServerProviderDraft,
 } from "@t3tools/provider-core/server/snapshotProbe";
 import { resolveClaudeSdkExecutablePath } from "./Drivers/ClaudeExecutable.ts";
+import { claudeExecutionAuthMessage } from "./ClaudeExecutionAuth.ts";
 import {
   claudeSignedOutMessage,
   hasClaudeManagedMcpConfig,
@@ -206,7 +207,14 @@ function claudeAuthMetadata(input: {
 function apiProviderAuthMetadata(
   apiProvider: string | undefined,
 ): { readonly type: string; readonly label: string } | undefined {
-  return apiProvider === "bedrock" ? { type: "bedrock", label: "Amazon Bedrock" } : undefined;
+  switch (apiProvider) {
+    case "bedrock": return { type: "bedrock", label: "Amazon Bedrock" };
+    case "vertex": return { type: "vertex", label: "Google Vertex AI" };
+    case "foundry": return { type: "foundry", label: "Microsoft Foundry" };
+    case "anthropicAws": return { type: "third_party", label: "Anthropic on AWS" };
+    case "gateway": return { type: "third_party", label: "API gateway" };
+    default: return undefined;
+  }
 }
 
 /** Probe completion only proves Claude started. Only tokenSource: "none" disproves auth. */
@@ -879,7 +887,11 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
           response: capabilities.usage,
           checkedAt: usageCheckedAt,
         }).limits;
-  return buildServerProvider({
+  const subscriptionRouting =
+    (capabilities.apiProvider === undefined || capabilities.apiProvider === "firstParty") &&
+    (/oauth|claude\.ai/i.test(capabilities.tokenSource ?? "") ||
+      (capabilities.subscriptionType !== undefined && authMetadata?.type === capabilities.subscriptionType));
+  const snapshot = buildServerProvider({
     presentation: CLAUDE_PRESENTATION,
     enabled: claudeSettings.enabled,
     checkedAt,
@@ -890,17 +902,20 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
     probe: {
       installed: true,
       version: parsedVersion,
-      status: "ready",
+      status: subscriptionRouting ? "error" : "ready",
       auth: {
         status: "authenticated",
         ...(capabilities.email ? { email: capabilities.email } : {}),
         ...(capabilities.workspaceId ? { workspaceId: capabilities.workspaceId } : {}),
         ...(authMetadata ? authMetadata : {}),
       },
-      ...(versionUpgradeMessage ? { message: versionUpgradeMessage } : {}),
+      ...(subscriptionRouting
+        ? { message: claudeExecutionAuthMessage("subscription") }
+        : versionUpgradeMessage ? { message: versionUpgradeMessage } : {}),
       usageLimits,
     },
   });
+  return subscriptionRouting ? { ...snapshot, availability: "unavailable" as const } : snapshot;
 });
 
 const nowIso = Effect.map(DateTime.now, DateTime.formatIso);

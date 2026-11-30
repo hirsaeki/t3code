@@ -10328,7 +10328,6 @@
   "daa0cf9a5aec4bc5": "A inatividade não conclui threads com pull request. Merge e fechamento continuam concluindo.",
   "89416dc66d40ef67": "Geração de texto",
   "aaf4ebc8a044adb8": "AI text helpers",
-  "339db843e1707e94": "Allow automatic titles and requested branch, commit, PR, review, and transcript helpers to send content to the configured models. They use those accounts' quota or API billing. Off keeps titles local and makes no helper model calls. Helpers never switch providers automatically.",
   "08fcdecfd4fd11ec": "Para títulos de threads e outros textos gerados. O controle de versão tem uma configuração própria. Os geradores de texto de Provedores também aparecem aqui.",
   "6c72064a8b709f24": "Redefinir o modelo de geração de texto para o padrão",
   "6560b4e16da91b06": "Modelo de geração de texto não salvo",
@@ -13001,5 +13000,15 @@
   "27d76249d09eb69f": "Guia de revisão pronto",
   "faa3bb26abb39c93": "O guia de revisão falhou",
   "b7df38b7d8792d78": "Abrir guia",
-  "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão"
+  "9e91e9a77b664e4e": "Não foi possível iniciar um guia de revisão",
+  "7f9b58ed2ce2cf5d": "Aplica-se à delegação, aos fluxos de trabalho, aos agendamentos e aos assistentes de todas as contas deste provedor neste dispositivo. Flexibilizar as verificações não concede permissão contratual. O consentimento necessário, os limites entre contas, a autenticação verificada e as políticas de segurança continuam valendo. Desative para restaurar as verificações conservadoras antes do próximo envio.",
+  "a77ac0c74727e726": "Flexibiliza as verificações de automação de OAuth empresarial. A delegação via OAuth de consumidor e a autenticação não verificada continuam bloqueadas.",
+  "ad9f1e0209708e26": "O Agent SDK ainda exige autenticação de API ou nuvem compatível; o uso por assinatura continua bloqueado.",
+  "70c77085b792ca77": "A automação nativa do Codex é compatível. Os assistentes de ChatGPT gerenciados ainda exigem consentimento; as outras automações gerenciadas continuam bloqueadas.",
+  "422ca0ae517a2901": "A automação nativa compatível continua disponível. As permissões da conta e os limites do administrador continuam valendo.",
+  "7dd9825556b493e4": "As rotas locais e de API do cliente verificadas do OpenCode 2 continuam disponíveis. A autenticação desconhecida do provedor de destino continua bloqueada.",
+  "85b1750921db2e82": "Somente os limites preventivos de automação podem ser flexibilizados. A autenticação restrita incompatível ou desconhecida continua bloqueada.",
+  "5c38da1447e35185": "Política de automação",
+  "e7b6980212e44178": "Flexibilizar restrições preventivas",
+  "26f64b2553516763": "Permite que títulos automáticos e assistentes solicitados de branches, commits, PRs, revisões e transcrições enviem conteúdo aos modelos configurados. Eles usam a cota ou a cobrança de API dessas contas. Escolher uma nova conta gerenciada do ChatGPT desativa esta opção até você ativá-la novamente. Quando desativada, os títulos ficam locais e nenhum modelo auxiliar é chamado. Os assistentes nunca trocam de provedor automaticamente."
 }

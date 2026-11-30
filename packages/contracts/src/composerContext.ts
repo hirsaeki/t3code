@@ -318,6 +318,13 @@ export type GuestMessageAttribution = typeof GuestMessageAttribution.Type;
 export const OrchestrationMessageContext = Schema.Struct({
   version: Schema.Literal(1),
   guest: Schema.optional(GuestMessageAttribution),
+  /** Server-stamped sign-in identity; changing accounts never reauthorizes queued work. */
+  executionBinding: Schema.optional(
+    Schema.Struct({
+      instanceId: ProviderInstanceId,
+      identity: TrimmedNonEmptyString,
+    }),
+  ),
   records: Schema.Array(Schema.Unknown)
     .check(
       Schema.isMaxLength(COMPOSER_CONTEXT_MAX_RECORDS),

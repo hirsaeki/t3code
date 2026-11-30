@@ -75,6 +75,7 @@ import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter"
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { unsentManualContinuationSource } from "@t3tools/shared/orchestrationV2ManualContinuation";
+import { executionOriginForMessage } from "./providerExecution.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import {
@@ -729,9 +730,9 @@ export const layer: Layer.Layer<
         },
       );
       let guest = providerMessage.context?.guest;
+      let executionMessage = providerMessage;
       // Recovery and Resume may send a new message while continuing the guest's original request.
       if (
-        guest === undefined &&
         (run.restartContinuationOfRunId ??
           run.manualContinuationOfRunId ??
           run.usageLimitContinuationOfRunId) !== undefined
@@ -742,24 +743,50 @@ export const layer: Layer.Layer<
         );
         let source = run;
         const visited = new Set<RunId>();
-        while (guest === undefined) {
+        const refuseUnknownSource = () => settleStartFailure({
+          signal: "provider-execution-origin",
+          title: "Original request could not be verified",
+          error: new Error("Continuation provenance is incomplete or cyclic."),
+          message: "The original request or its account authorization could not be verified. Send a new request after reviewing the selected provider.",
+        });
+        while (true) {
           const sourceId =
             source.restartContinuationOfRunId ??
             source.manualContinuationOfRunId ??
             source.usageLimitContinuationOfRunId;
-          if (sourceId === undefined || visited.has(sourceId)) break;
+          if (sourceId === undefined) break;
+          if (visited.has(sourceId)) {
+            yield* refuseUnknownSource();
+            return;
+          }
           visited.add(sourceId);
-          const previous = runsById.get(sourceId);
-          if (previous === undefined) break;
+          const previous = runsById.get(sourceId) ??
+            (yield* projectionStore.getThreadRecords(run.threadId, ["runs"], {
+              runIds: [sourceId],
+            })).runs.find((candidate) => candidate.id === sourceId);
+          if (previous === undefined) {
+            yield* refuseUnknownSource();
+            return;
+          }
           const previousMessage =
             messagesById.get(previous.userMessageId) ??
             (yield* projectionStore.getThreadRecords(run.threadId, ["messages"], {
               messageIds: [previous.userMessageId],
-            })).messages[0];
-          guest = previousMessage?.context?.guest;
+            })).messages.find((candidate) => candidate.id === previous.userMessageId);
+          if (previousMessage === undefined) {
+            yield* refuseUnknownSource();
+            return;
+          }
+          guest ??= previousMessage?.context?.guest;
+          executionMessage = previousMessage;
           source = previous;
         }
       }
+      const origin = executionOriginForMessage(projection.thread, executionMessage);
+      const executionOrigin = origin === "interactive" &&
+        (run.usageLimitContinuationOfRunId !== undefined ||
+          (run.restartContinuationOfRunId !== undefined && !manualResume))
+        ? "background" as const : origin;
       const guestBillingAllowed = (fresh: boolean) =>
         guest === undefined
           ? Effect.succeed(true)
@@ -1026,6 +1053,24 @@ export const layer: Layer.Layer<
         return;
       }
       const resolvedRuntimePolicy = resolvedPolicy.success;
+      const executionDenied = (historyReplay = false) =>
+        providerAdapters.executionDenial?.(run.providerInstanceId, {
+          origin: historyReplay ? "history-replay" : executionOrigin,
+          binding: executionMessage.context?.executionBinding,
+          model: run.modelSelection.model,
+          cwd: resolvedRuntimePolicy.cwd,
+          fresh: true,
+        }) ?? Effect.succeed(undefined);
+      const denied = yield* executionDenied();
+      if (denied !== undefined) {
+        yield* settleStartFailure({
+          signal: "provider-execution-policy",
+          title: "Provider execution is restricted",
+          error: new Error(denied),
+          message: denied,
+        });
+        return;
+      }
       if (!(yield* isCurrentAttemptInStatus("starting"))) return;
       const existingSessionProjection = projection.providerSessions.find(
         (candidate) => candidate.id === providerSessionId,
@@ -2237,6 +2282,19 @@ export const layer: Layer.Layer<
       const retryHandoffIds = new Set(retryHandoff.handoffs.map((handoff) => handoff.id));
       const startWithHandoffs = Effect.fn("ProviderTurnStartService.startWithHandoffs")(
         function* (turnInput: Parameters<typeof session.startTurn>[0], compact = false) {
+          const denied = yield* executionDenied(
+            effectiveHandoffs.length > 0 || retryHandoff.handoffs.length > 0 || sideChatHandoff !== undefined,
+          );
+          if (denied !== undefined) {
+            return yield* new ProviderAdapter.ProviderAdapterTurnStartError({
+              driver: session.driver,
+              threadId: run.threadId,
+              providerThreadId: runningProviderThread.id,
+              runId: run.id,
+              refusedBeforePrompt: true,
+              cause: new Error(denied),
+            });
+          }
           if (!(yield* guestBillingAllowed(true))) {
             return yield* new ProviderAdapter.ProviderAdapterTurnStartError({
               driver: session.driver,
@@ -2383,7 +2441,7 @@ export const layer: Layer.Layer<
         ),
       );
       const deliverySession =
-        carriesPendingContext || guest !== undefined
+        carriesPendingContext || guest !== undefined || providerAdapters.executionDenial !== undefined
           ? makeDeliverySession(session, startWithHandoffs)
           : session;
       return runExecution.startRootRun({

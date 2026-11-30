@@ -10,6 +10,7 @@ import {
   EventId,
   GuestMessageId,
   MessageId,
+  ProviderInstanceId,
   RunId,
   RuntimeRequestId,
   ThreadId,
@@ -29,6 +30,7 @@ import {
 } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import {
   OrchestratorCommandPreviouslyRejectedError,
   OrchestratorDispatchError,
@@ -459,6 +461,8 @@ it.effect("sends a guest message with the guest's files, never ones the client n
     const captured: OrchestrationV2ServerCommand[] = [];
     const layerGuestShare = Layer.mock(ThreadManagementService.ThreadManagementService)({
       dispatch: layerFailingDispatchHandler(captured),
+      hasReceipt: () => Effect.succeed(false),
+      getThreadShell: () => Effect.succeed(undefined),
       // Only the share is read.
       getThreadSnapshotWindow: () =>
         Effect.succeed({
@@ -492,6 +496,120 @@ it.effect("sends a guest message with the guest's files, never ones the client n
     expect(command.attachments).toHaveLength(1);
     // The guest's file, which is already the thread's.
     expect(command.attachments).toEqual([guestFile]);
+  }).pipe(Effect.provide(layerIntakeTest)),
+);
+
+it.effect("replaces caller account bindings and preserves accepted receipts after an account switch", () =>
+  Effect.gen(function* () {
+    const instanceId = ProviderInstanceId.make("managed-chatgpt");
+    const threadId = ThreadId.make("thread-owner-binding");
+    let identity = "first-owner-account";
+    let refreshes = 0;
+    const captured: OrchestrationV2ServerCommand[] = [];
+    const layer = Layer.mergeAll(
+      Layer.mock(ProviderRegistry.ProviderRegistry)({
+        refreshInstance: () =>
+          Effect.sync(() => {
+            refreshes += 1;
+            return [{
+              instanceId,
+              auth: {
+                status: "authenticated",
+                subscriptionSharing: true,
+                executionIdentity: identity,
+              },
+            }] as never;
+          }),
+      }),
+      Layer.mock(ThreadManagementService.ThreadManagementService)({
+        dispatch: layerFailingDispatchHandler(captured),
+        hasReceipt: (commandId) =>
+          Effect.succeed(captured.some((command) => command.commandId === commandId)),
+        getThreadShell: () =>
+          Effect.succeed({ modelSelection: { instanceId, model: "gpt-5.4" } } as never),
+        getMessagesById: (_threadId, [messageId]) =>
+          Effect.succeed(new Map(
+            captured.flatMap((command) =>
+              command.type === "message.dispatch" && command.messageId === messageId
+                ? [[messageId, { context: command.context }]]
+                : [],
+            ),
+          ) as never),
+      }),
+    );
+    const send = (suffix: string) =>
+      dispatchCommand({
+        type: "message.dispatch",
+        commandId: CommandId.make(`binding-command-${suffix}`),
+        threadId,
+        messageId: MessageId.make(`binding-message-${suffix}`),
+        text: "Review this change",
+        attachments: [],
+        context: {
+          version: 1,
+          records: [],
+          executionBinding: { instanceId, identity: "caller-spoofed-account" },
+        },
+        dispatchMode: { type: "queue_after_active" },
+        createdBy: "user",
+        creationSource: "web",
+      }).pipe(Effect.provide(layer), Effect.result);
+
+    yield* send("first");
+    identity = "second-owner-account";
+    yield* send("first");
+    yield* send("second");
+
+    expect(captured.map((command) =>
+      command.type === "message.dispatch" ? command.context?.executionBinding : undefined,
+    )).toEqual([
+      { instanceId, identity: "first-owner-account" },
+      { instanceId, identity: "first-owner-account" },
+      { instanceId, identity: "second-owner-account" },
+    ]);
+    expect(refreshes).toBe(2);
+  }).pipe(Effect.provide(layerIntakeTest)),
+);
+
+it.effect("keeps a queued edit bound to its original account despite caller replacement", () =>
+  Effect.gen(function* () {
+    const instanceId = ProviderInstanceId.make("managed-chatgpt");
+    const threadId = ThreadId.make("thread-queued-owner-binding");
+    const runId = RunId.make("run-queued-owner-binding");
+    const messageId = MessageId.make("message-queued-owner-binding");
+    const original = { instanceId, identity: "original-owner-account" };
+    const captured: OrchestrationV2ServerCommand[] = [];
+
+    yield* dispatchCommand({
+      type: "queued-run.edit",
+      commandId: CommandId.make("edit-owner-binding"),
+      threadId,
+      runId,
+      text: "Updated request",
+      context: {
+        version: 1,
+        records: [],
+        executionBinding: { instanceId, identity: "new-owner-account" },
+      },
+    }).pipe(
+      Effect.provide(
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          dispatch: layerFailingDispatchHandler(captured),
+          hasReceipt: () => Effect.succeed(false),
+          getThreadRecords: () =>
+            Effect.succeed({ runs: [{ id: runId, userMessageId: messageId }] } as never),
+          getMessagesById: () =>
+            Effect.succeed(new Map([
+              [messageId, { context: { version: 1, records: [], executionBinding: original } }],
+            ]) as never),
+        }),
+      ),
+      Effect.result,
+    );
+
+    expect(captured).toHaveLength(1);
+    const command = captured[0]!;
+    expect(command.type === "queued-run.edit" ? command.context?.executionBinding : undefined).toEqual(original);
   }).pipe(Effect.provide(layerIntakeTest)),
 );
 

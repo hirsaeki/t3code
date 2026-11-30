@@ -1,5 +1,6 @@
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import { expect, it } from "@effect/vitest";
 import { NodeHttpServer } from "@effect/platform-node";
@@ -14,6 +15,8 @@ import {
   PreviewTabId,
   ProjectId,
   ProviderInstanceId,
+  ProviderDriverKind,
+  providerExecutionDenial,
   ProviderInteractionMode,
   RuntimeMode,
   ThreadId,
@@ -1755,6 +1758,9 @@ it.effect("offers agent feedback tools only while the setting is on, to every cl
           McpHttpServer.layerToolSearch,
         ),
       ).pipe(
+        Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
+          executionDenial: () => Effect.succeed(undefined),
+        })),
         Layer.provide(Layer.succeedContext(settingsContext)),
         Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
         Layer.provide(Layer.mock(Feedback.FeedbackService)({})),
@@ -2137,10 +2143,18 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
       const scopes = new Map([
         ["deferringToken", scopeFor("deferringToken")],
         ["otherToken", scopeFor("otherToken")],
+        ["consumerToken", {
+          ...scopeFor("consumerToken"),
+          thread: {
+            ...scopeFor("consumerToken").thread,
+            providerInstanceId: ProviderInstanceId.make("antigravity"),
+          },
+        }],
       ]);
       const tool = (name: string, description: string) =>
         Tool.make(name, {
           description,
+          parameters: Schema.Struct({ action: Schema.optional(Schema.String) }),
           success: Schema.Struct({}),
           failure: OrchestratorMcpFailure,
           failureMode: "return",
@@ -2149,6 +2163,9 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
         tool("delegate_task", "Delegates a task."),
         tool("preview_open", "Opens a browser preview."),
         tool("schedule_task", "Schedules a task."),
+        tool("t3_queue", "Reads or edits queued work."),
+        tool("t3_pending_request", "Reads or answers a request."),
+        tool("t3_thread_transfer", "Forks or merges context."),
       );
       const reads = McpToolAccess.reads(() => Effect.succeed({}));
       const serverLayer = McpHttpServer.layerMcpTransport(
@@ -2159,11 +2176,26 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
               delegate_task: reads,
               preview_open: reads,
               schedule_task: reads,
+              t3_queue: reads,
+              t3_pending_request: reads,
+              t3_thread_transfer: reads,
             }),
           ),
           McpHttpServer.layerToolSearch,
         ),
       ).pipe(
+        Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
+          executionDenial: (instanceId, input) => Effect.succeed(
+            instanceId === "antigravity" ? providerExecutionDenial({
+              provider: {
+                driver: ProviderDriverKind.make("antigravity"),
+                auth: { status: "authenticated", type: "oauth-personal" },
+              },
+              origin: input.origin,
+              relaxed: true,
+            }) : undefined,
+          ),
+        })),
         Layer.provide(ServerSettings.layerTest()),
         Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
         Layer.provide(
@@ -2215,6 +2247,7 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
                 ),
               );
           return {
+            rawCall: (name: string, args: object) => rpc("tools/call", { name, arguments: args }),
             listed: rpc("tools/list", {}).pipe(
               Effect.map((body) =>
                 (body as { result: { tools: ReadonlyArray<{ name: string }> } }).result.tools
@@ -2231,8 +2264,28 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
 
       const deferring = yield* session("deferringToken", true);
       const other = yield* session("otherToken", false);
+      const consumer = yield* session("consumerToken", true);
+      const allTools = [
+        "delegate_task", "preview_open", "schedule_task", "t3_pending_request", "t3_queue",
+        "t3_thread_transfer",
+      ];
       expect(yield* deferring.listed).toEqual(["delegate_task", "tool_search"]);
-      expect(yield* other.listed).toEqual(["delegate_task", "preview_open", "schedule_task"]);
+      expect(yield* other.listed).toEqual(allTools);
+      expect(yield* consumer.listed).toEqual(["tool_search"]);
+      for (const [name, action] of [
+        ["delegate_task", undefined], ["schedule_task", undefined],
+        ["t3_queue", "edit"], ["t3_queue", "promote_to_steer"],
+        ["t3_pending_request", "respond"], ["t3_thread_transfer", "fork"],
+        ["t3_thread_transfer", "merge_back"],
+      ] as const) {
+        expect(JSON.stringify(yield* consumer.rawCall(name, action ? { action } : {})))
+          .toContain("Antigravity consumer OAuth");
+      }
+      expect((yield* consumer.call("preview_open", {})).structuredContent).toEqual({});
+      expect((yield* consumer.call("t3_queue", { action: "list" })).structuredContent).toEqual({});
+      expect((yield* consumer.call("t3_pending_request", { action: "list" })).structuredContent).toEqual({});
+      expect((yield* consumer.call("tool_search", { query: "schedule" })).structuredContent)
+        .toEqual({ tools: [] });
       // Unlisted tools stay callable.
       expect((yield* deferring.call("schedule_task", {})).structuredContent).toEqual({});
 
@@ -2240,7 +2293,7 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
         (yield* deferring.call("tool_search", { query: "browser" })).structuredContent,
       ).toEqual({ tools: [{ name: "preview_open", description: "Opens a browser preview." }] });
       expect(yield* deferring.listed).toEqual(["delegate_task", "preview_open", "tool_search"]);
-      expect(yield* other.listed).toEqual(["delegate_task", "preview_open", "schedule_task"]);
+      expect(yield* other.listed).toEqual(allTools);
     }),
   ).pipe(Effect.provide(NodeHttpServer.layerTest)),
 );

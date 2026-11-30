@@ -61,6 +61,7 @@ import {
   scheduledTaskThreadMode,
   type ServerProvider,
   type ServerProviderModel,
+  providerExecutionDenial,
   ThreadId,
   isOrchestrationV2WorkActive,
   latestProviderTurnForAttempt,
@@ -1803,6 +1804,20 @@ const make = Effect.gen(function* () {
     }
     if (requestedModel !== undefined) yield* requireAdvertisedModel(provider, model);
     const advertised = advertisedModel(provider, model);
+    if (input.skipProjectEnablementFilter !== true) {
+      const settings = yield* serverSettings.getSettings.pipe(
+        Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
+      );
+      const denied = providerExecutionDenial({
+        provider,
+        model: advertised,
+        origin: "delegation",
+        relaxed: settings.providerAutomationRelaxed[provider.driver] === true,
+      });
+      if (denied !== undefined) {
+        return yield* failure("provider_unavailable", `Provider ${instanceId}: ${denied}`);
+      }
+    }
     const descriptors = advertised?.capabilities?.optionDescriptors;
     const requestedOptions = yield* validateModelOptions(provider, model, input.target?.options);
 
@@ -2834,6 +2849,18 @@ const make = Effect.gen(function* () {
         Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
       );
       const inherited = parent?.thread.modelSelection;
+      const source = scope.thread === undefined ? undefined : providers.find(
+        (provider) => provider.instanceId === scope.thread!.providerInstanceId,
+      );
+      const sourceDenied = scope.thread === undefined ? undefined : source === undefined
+        ? "The calling agent's effective authentication could not be verified."
+        : providerExecutionDenial({
+            provider: source,
+            ...(inherited?.instanceId === source.instanceId
+              ? { model: advertisedModel(source, inherited.model) } : {}),
+            origin: "delegation",
+            relaxed: settings.providerAutomationRelaxed[source.driver] === true,
+          });
       const searchTerms = input.search?.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
       return {
         parentThreadId: parent?.thread.id ?? null,
@@ -2858,12 +2885,21 @@ const make = Effect.gen(function* () {
               parent.thread.projectId,
               provider.instanceId,
             );
-          const constraints = providerConstraints(
+          const constraints = [...providerConstraints(
             enabledForCaller ? provider : { ...provider, enabled: false },
             orchestrationCapableInstanceIds.has(provider.instanceId),
-          );
-          const { listed, omitted } = listCapabilityModels({
+          )];
+          const modelDenial = (model: ServerProviderModel | undefined) => providerExecutionDenial({
             provider,
+            ...(model === undefined ? {} : { model }),
+            origin: "delegation",
+            relaxed: settings.providerAutomationRelaxed[provider.driver] === true,
+          });
+          const allowedModels = provider.models.filter((model) => modelDenial(model) === undefined);
+          const denied = sourceDenied ?? (allowedModels.length === 0 ? modelDenial(undefined) : undefined);
+          if (constraints.length === 0 && denied !== undefined) constraints.push(denied);
+          const { listed, omitted } = listCapabilityModels({
+            provider: allowedModels.length === 0 ? provider : { ...provider, models: allowedModels },
             preferences: settings.providerModelPreferences?.[provider.instanceId],
             searchTerms,
             isPinned: (model) =>
@@ -2899,13 +2935,13 @@ const make = Effect.gen(function* () {
           };
         }),
         features: {
-          appOwnedSubagents: true,
+          appOwnedSubagents: sourceDenied === undefined,
           asyncPolling: true,
           cancellation: true,
-          batchThreadCreation: true,
+          batchThreadCreation: sourceDenied === undefined,
           threadManagement: true,
           incrementalThreadRead: true,
-          scheduledTasks: true,
+          scheduledTasks: sourceDenied === undefined,
           maxBatchThreads: 20,
         },
       };

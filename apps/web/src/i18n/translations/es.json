@@ -10326,7 +10326,6 @@
   "daa0cf9a5aec4bc5": "La inactividad no resuelve los hilos con pull request. Fusionar y cerrar sí.",
   "89416dc66d40ef67": "Generación de texto",
   "aaf4ebc8a044adb8": "AI text helpers",
-  "339db843e1707e94": "Allow automatic titles and requested branch, commit, PR, review, and transcript helpers to send content to the configured models. They use those accounts' quota or API billing. Off keeps titles local and makes no helper model calls. Helpers never switch providers automatically.",
   "08fcdecfd4fd11ec": "Para los títulos de hilos y otros textos generados. El control de versiones tiene su propio ajuste. Los generadores de texto de Proveedores también aparecen aquí.",
   "6c72064a8b709f24": "Restablecer el modelo de generación de texto al valor predeterminado",
   "6560b4e16da91b06": "No se guardó el modelo de generación de texto",
@@ -12996,5 +12995,15 @@
   "27d76249d09eb69f": "Guía de revisión lista",
   "faa3bb26abb39c93": "Falló la guía de revisión",
   "b7df38b7d8792d78": "Abrir guía",
-  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión"
+  "9e91e9a77b664e4e": "No se pudo iniciar una guía de revisión",
+  "7f9b58ed2ce2cf5d": "Se aplica a la delegación, los flujos de trabajo, las programaciones y los asistentes de todas las cuentas de este proveedor en este dispositivo. Relajar las comprobaciones no concede permiso contractual. Siguen aplicándose el consentimiento requerido, los límites entre cuentas, la autenticación verificada y las políticas de seguridad. Desactívalo para restaurar las comprobaciones conservadoras antes del siguiente envío.",
+  "a77ac0c74727e726": "Relaja las comprobaciones de automatización de OAuth empresarial. La delegación con OAuth de consumo y la autenticación sin verificar siguen bloqueadas.",
+  "ad9f1e0209708e26": "El Agent SDK sigue requiriendo autenticación de API o nube compatible; el uso mediante suscripciones sigue bloqueado.",
+  "70c77085b792ca77": "Se admite la automatización nativa de Codex. Los asistentes de ChatGPT administrados siguen necesitando consentimiento; las demás automatizaciones administradas siguen bloqueadas.",
+  "422ca0ae517a2901": "La automatización nativa compatible sigue disponible. Se siguen aplicando los permisos de la cuenta y los límites del administrador.",
+  "7dd9825556b493e4": "Las rutas locales y de API del cliente verificadas de OpenCode 2 siguen disponibles. La autenticación desconocida del proveedor de destino sigue bloqueada.",
+  "85b1750921db2e82": "Solo pueden relajarse los límites preventivos de automatización. La autenticación restringida no compatible o desconocida sigue bloqueada.",
+  "5c38da1447e35185": "Política de automatización",
+  "e7b6980212e44178": "Relajar las restricciones preventivas",
+  "26f64b2553516763": "Permite que los títulos automáticos y los asistentes solicitados de ramas, commits, PR, revisiones y transcripciones envíen contenido a los modelos configurados. Usan la cuota o la facturación de API de esas cuentas. Al elegir una nueva cuenta administrada de ChatGPT, esto se desactiva hasta que vuelvas a activarlo. Desactivado, los títulos son locales y no se hacen llamadas a modelos auxiliares. Los asistentes nunca cambian de proveedor automáticamente."
 }

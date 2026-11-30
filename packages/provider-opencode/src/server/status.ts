@@ -4,6 +4,7 @@ import {
   type ModelCapabilities,
   type ProviderOptionDescriptor,
   type ServerProvider,
+  type ServerProviderAuth,
   type ServerProviderModel,
   type ServerProviderSkill,
   type ServerProviderSlashCommand,
@@ -530,6 +531,7 @@ export const makePendingOpenCodeProvider = Effect.fn(
 export interface OpenCode2Model extends OpenCodeRelease {
   readonly name: string;
   readonly providerName?: string;
+  readonly executionAuth?: ServerProviderAuth;
   readonly variants: ReadonlyArray<{ readonly id: string }>;
 }
 
@@ -552,6 +554,7 @@ const catalogFingerprint = (models: ReadonlyArray<OpenCode2Model>) =>
         model.id,
         model.name,
         model.providerName,
+        model.executionAuth,
         model.variants.map((variant) => variant.id).toSorted(),
       ]),
     )
@@ -629,7 +632,12 @@ export const makeOpenCode2ModelLoader = <E>(
           // Fresh progress may still be partial, but a warm cache must not freeze slow catalogs.
           if (loaded._tag === "Some") lastLoaded = loaded.value;
           else if (latest.length > 0) lastLoaded = latest;
-          return lastLoaded;
+          return loaded._tag === "None" && latest.length === 0
+            ? lastLoaded.map((model) => ({
+                ...model,
+                executionAuth: { status: "unknown" as const },
+              }))
+            : lastLoaded;
         }),
       );
     });
@@ -764,7 +772,9 @@ export const makeOpenCode2CatalogWatch = Effect.fn(
           Effect.tap(() => settleMachine),
           Effect.flatMap((events) =>
             events.pipe(
-              Stream.filter((event) => event.type === "model.updated"),
+              Stream.filter((event) =>
+                ["model.updated", "provider.updated", "integration.updated"].includes(event.type),
+              ),
               Stream.merge(Stream.fromQueue(reads), { haltStrategy: "left" }),
               // OpenCode announces one change as a burst of events.
               Stream.debounce("250 millis"),
@@ -928,6 +938,7 @@ export function openCode2ProviderModels(
             name: model.name,
             ...(subProvider ? { subProvider } : {}),
             isCustom: false,
+            ...(model.executionAuth === undefined ? {} : { executionAuth: model.executionAuth }),
             capabilities: openCode2ModelCapabilities(model),
           },
           release: model,

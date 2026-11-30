@@ -16,6 +16,7 @@ import {
   type ProviderInstanceEntry,
 } from "../../providerInstances";
 import { useEnvironmentProviders, useEnvironments } from "../../state/environments";
+import { textGenerationPolicyDisabledReason } from "../../textGenerators";
 import { useSettingsScope } from "./SettingsScopeContext";
 
 export function useScopedModelDisabledReason(
@@ -75,6 +76,15 @@ export function useScopedModelDisabledReason(
         !options?.some((option) => option.slug === model && !option.isUnavailable)
       ) {
         return unavailable;
+      }
+      if (textGeneration) {
+        const denied = textGenerationPolicyDisabledReason(
+          candidate.settings,
+          providers,
+          instanceId,
+          model,
+        );
+        if (denied !== null) return denied;
       }
     }
     return null;

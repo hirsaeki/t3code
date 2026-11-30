@@ -5131,6 +5131,46 @@ it.layer(
       ),
     );
 
+    it.effect.each([
+      { tokenSource: "oauth", subscriptionType: "max" },
+      { tokenSource: "claude.ai", subscriptionType: "pro" },
+    ])("keeps subscription account details visible while marking embedded Claude unavailable: $subscriptionType", (account) =>
+      Effect.gen(function* () {
+        const status = yield* checkClaudeProviderStatus(
+          defaultClaudeSettings,
+          claudeCapabilities({ ...account, apiKeySource: "none", apiProvider: "firstParty" }),
+        );
+        assert.strictEqual(status.auth.status, "authenticated");
+        assert.strictEqual(status.auth.type, account.subscriptionType);
+        assert.strictEqual(status.status, "error");
+        assert.strictEqual(status.availability, "unavailable");
+        assert.include(status.message!, "subscription credentials");
+      }).pipe(Effect.provide(layerMockSpawner((args) => {
+        if (args.join(" ") === "--version") return { stdout: "1.0.0\n", stderr: "", code: 0 };
+        throw new Error("Unexpected Claude probe arguments");
+      }))),
+    );
+
+    it.effect.each([
+      { apiProvider: "bedrock", type: "bedrock" },
+      { apiProvider: "vertex", type: "vertex" },
+      { apiProvider: "foundry", type: "foundry" },
+      { apiProvider: "anthropicAws", type: "third_party" },
+      { apiProvider: "gateway", type: "third_party" },
+    ])("retains the verified cloud route in Claude auth metadata: $apiProvider", ({ apiProvider, type }) =>
+      Effect.gen(function* () {
+        const status = yield* checkClaudeProviderStatus(
+          defaultClaudeSettings,
+          claudeCapabilities({ tokenSource: "none", apiKeySource: "none", apiProvider }),
+        );
+        assert.strictEqual(status.auth.status, "authenticated");
+        assert.strictEqual(status.auth.type, type);
+      }).pipe(Effect.provide(layerMockSpawner((args) => {
+        if (args.join(" ") === "--version") return { stdout: "1.0.0\n", stderr: "", code: 0 };
+        throw new Error("Unexpected Claude probe arguments");
+      }))),
+    );
+
     it.effect("keeps a CLI that says nothing about its account authenticated", () =>
       Effect.gen(function* () {
         const status = yield* checkClaudeProviderStatus(

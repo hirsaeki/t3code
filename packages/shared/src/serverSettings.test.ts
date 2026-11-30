@@ -54,6 +54,91 @@ describe("explicit thread fallback selection", () => {
 });
 
 describe("serverSettings helpers", () => {
+  const helperSettings = () =>
+    decodeServerSettings({
+      helperTextGenerationEnabled: true,
+      textGenerationModelSelection: { instanceId: "codex", model: "native" },
+      providerInstances: {
+        codex: { driver: "codex", config: { setupMode: "existing" } },
+        managed: { driver: "codex", config: { setupMode: "managed" } },
+      },
+    });
+  const managedSelection = { instanceId: ProviderInstanceId.make("managed"), model: "managed" };
+
+  it.each([
+    "textGenerationModelSelection",
+    "sourceControlWriterModelSelection",
+    "reviewGuideModelSelection",
+    "speechPostProcessingModelSelection",
+  ])("requires renewed helper enablement after changing %s to a managed account", (key) => {
+    const settings = helperSettings();
+    const patch = decodeServerSettingsPatch({ [key]: managedSelection });
+    expect(applyServerSettingsPatch(settings, patch).helperTextGenerationEnabled).toBe(false);
+    expect(
+      applyServerSettingsPatch(settings, { ...patch, helperTextGenerationEnabled: true })
+        .helperTextGenerationEnabled,
+    ).toBe(true);
+  });
+
+  it("also invalidates helper enablement for project routes and inherited writer routes", () => {
+    expect(
+      applyServerSettingsPatch(helperSettings(), {
+        projectSettingsOverrides: { project: { reviewGuideModelSelection: managedSelection } },
+      }).helperTextGenerationEnabled,
+    ).toBe(false);
+    const inherited = decodeServerSettings({
+      ...helperSettings(),
+      textGenerationModelSelection: managedSelection,
+      sourceControlWriterModelSelection: { instanceId: "codex", model: "native" },
+    });
+    expect(
+      applyServerSettingsPatch(inherited, { sourceControlWriterModelSelection: null })
+        .helperTextGenerationEnabled,
+    ).toBe(false);
+  });
+
+  it("preserves consent for the same managed account and unrelated settings", () => {
+    const settings = decodeServerSettings({
+      ...helperSettings(),
+      textGenerationModelSelection: managedSelection,
+    });
+    expect(
+      applyServerSettingsPatch(settings, {
+        textGenerationModelSelection: { model: "another-model" },
+        providerAutomationRelaxed: { codex: true },
+      }).helperTextGenerationEnabled,
+    ).toBe(true);
+    expect(
+      applyServerSettingsPatch(helperSettings(), {
+        textGenerationModelSelection: { model: "another-native-model" },
+      }).helperTextGenerationEnabled,
+    ).toBe(true);
+  });
+
+  it("relaxes and restores one provider without changing other providers or project settings", () => {
+    const relaxed = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
+      providerAutomationRelaxed: { antigravity: true },
+    });
+    const another = applyServerSettingsPatch(relaxed, {
+      providerAutomationRelaxed: { codex: true },
+    });
+    const restored = applyServerSettingsPatch(another, {
+      providerAutomationRelaxed: { antigravity: false },
+    });
+    expect(restored.providerAutomationRelaxed).toEqual({ antigravity: false, codex: true });
+    const injected = decodeServerSettingsPatch({
+      projectSettingsOverrides: {
+        project: { providerAutomationRelaxed: { antigravity: true } },
+      },
+      providerInstances: {
+        custom: { driver: "antigravity", providerAutomationRelaxed: true },
+      },
+    });
+    expect(applyServerSettingsPatch(restored, injected).providerAutomationRelaxed).toEqual(
+      restored.providerAutomationRelaxed,
+    );
+  });
+
   it("translates a shipped client's idle compaction switch into a mode", () => {
     const off = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, { idleCompaction: "off" });
     expect([off.idleCompaction, off.compactIdleThreads]).toEqual(["off", false]);

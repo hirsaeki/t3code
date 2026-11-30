@@ -86,10 +86,17 @@ Use Antigravity's native `/plan` command for planning. Tool approvals follow [Pe
 Questions with fixed choices still need one of the offered answers, even in
 **Full access**.
 
-On web and desktop, [Edit from here](./composer.md#edit-an-earlier-prompt) works with
-Antigravity. Antigravity cannot rewind its own conversation, so the next turn
-starts a fresh Antigravity session and T3 Code sends it the kept conversation,
-without the turns you removed.
+Google account sign-in keeps Antigravity's own instructions and conversation history.
+T3 does not add system instructions or offer conversation replay through **Edit from here**
+or provider handoffs for that route. Native session resume, `/compact`, and native subagents
+remain available. Google's [ACP guidance](https://antigravity.google/docs/ide/extensions/acp/)
+and [consumer-plan clarification](https://discuss.ai.google.dev/t/a-question-regarding-the-usage-limitations-of-antigravity-acp/202556/2)
+distinguish a direct editor session from an external agent harness.
+
+With explicitly selected Gemini API, Agent Platform, or Gemini Enterprise authentication,
+[Edit from here](./composer.md#edit-an-earlier-prompt) can rebuild the conversation on web
+and desktop, subject to the terms for that route. Antigravity cannot rewind its own
+conversation, so the next turn starts a fresh session with the kept conversation.
 
 Use `/compact` to summarize a long conversation when your Antigravity runtime
 offers that command. If it is unavailable, update Antigravity in provider settings

@@ -3760,7 +3760,6 @@
   "3426d304db392999": "Affichage progressif des réponses",
   "89416dc66d40ef67": "Text generation",
   "aaf4ebc8a044adb8": "AI text helpers",
-  "a79d33f820640c24": "Allow automatic titles and requested text helpers to use the configured accounts' quota or API billing. Off keeps titles local. Choose helper models in web or desktop settings; providers never switch automatically.",
   "006f2c2416a56768": "Navigateur d’aperçu",
   "19e1f74805f4a1fb": "Accès des agents au navigateur",
   "74d09db9719594eb": "Autorise les agents à utiliser le navigateur d’aperçu intégré.",
@@ -5688,5 +5687,15 @@
   "ad208e3e32c85029": "Tout masquer",
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Appels d’outils dans la discussion",
-  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours."
+  "8d545d54c0a9e950": "Masque les commandes, modifications et recherches lancées par les agents. Masquer les réussis garde les échecs. Zen n’affiche que les réponses finales. Les approbations, questions et erreurs s’affichent toujours.",
+  "7f9b58ed2ce2cf5d": "S’applique à la délégation, aux workflows, aux planifications et aux assistants de tous les comptes de ce fournisseur sur cet appareil. Assouplir les contrôles n’accorde aucune autorisation contractuelle. Le consentement requis, les limites entre comptes, l’authentification vérifiée et les politiques de sécurité restent applicables. Désactivez cette option pour rétablir les contrôles prudents avant le prochain envoi.",
+  "a77ac0c74727e726": "Assouplit les contrôles d’automatisation OAuth professionnel. La délégation OAuth grand public et l’authentification non vérifiée restent bloquées.",
+  "ad9f1e0209708e26": "L’Agent SDK exige toujours une authentification API ou cloud prise en charge ; le routage via un abonnement reste bloqué.",
+  "70c77085b792ca77": "L’automatisation native de Codex est prise en charge. Les assistants ChatGPT gérés nécessitent toujours un consentement ; les autres automatisations gérées restent bloquées.",
+  "422ca0ae517a2901": "L’automatisation native prise en charge reste disponible. Les autorisations du compte et les limites de l’administrateur continuent de s’appliquer.",
+  "7dd9825556b493e4": "Les routes locales et API client vérifiées d’OpenCode 2 restent disponibles. L’authentification inconnue du fournisseur en aval reste bloquée.",
+  "85b1750921db2e82": "Seules les limites d’automatisation préventives peuvent être assouplies. L’authentification restreinte non prise en charge ou inconnue reste bloquée.",
+  "5c38da1447e35185": "Politique d’automatisation",
+  "d989b05f1ba27e8c": "Assouplir les restrictions préventives pour {provider}",
+  "a9d3f80ca852df2e": "Autorise les titres automatiques et les assistants de texte demandés à utiliser le quota ou la facturation API des comptes configurés. Choisir un nouveau compte ChatGPT géré désactive cette option jusqu’à sa réactivation. Si elle est désactivée, les titres restent locaux. Choisissez les modèles auxiliaires dans les paramètres web ou de bureau ; les fournisseurs ne changent jamais automatiquement."
 }

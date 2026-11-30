@@ -7,6 +7,7 @@ import {
   type ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  providerExecutionDenial,
   type ServerProvider,
   type ServerProviderModel,
   type ServerSettings,
@@ -73,6 +74,27 @@ export function textGeneratorDisplayName(
   } catch {
     return config.baseUrl;
   }
+}
+
+/** Picker availability only: selecting a managed account still requires helper enablement. */
+export function textGenerationPolicyDisabledReason(
+  settings: Pick<ServerSettings, "providerAutomationRelaxed" | "textGenerators">,
+  providers: ReadonlyArray<ServerProvider>,
+  instanceId: ProviderInstanceId,
+  model: string,
+): string | null {
+  if (Object.hasOwn(settings.textGenerators, instanceId)) return null;
+  const provider = providers.find((candidate) => candidate.instanceId === instanceId);
+  if (provider === undefined) return null;
+  return (
+    providerExecutionDenial({
+      provider,
+      model: provider.models.find((candidate) => candidate.slug === model),
+      origin: "helper",
+      relaxed: settings.providerAutomationRelaxed[provider.driver] === true,
+      helperConsent: true,
+    }) ?? null
+  );
 }
 
 /**

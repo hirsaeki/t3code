@@ -533,6 +533,12 @@ describe("settings mutation authorization", () => {
         },
       });
       expect(handled).toBe(2);
+      for (const relaxed of [true, false]) {
+        yield* client[WS_METHODS.serverUpdateSettings]({
+          patch: { providerAutomationRelaxed: { antigravity: relaxed } },
+        });
+      }
+      expect(handled).toBe(4);
       expect(
         yield* client[WS_METHODS.serverUpdateSettings]({
           patch: { defaultRuntimeMode: "full-access" },
@@ -545,7 +551,7 @@ describe("settings mutation authorization", () => {
           patch: { secretProviders: { [SecretProviderId.make("personal")]: null } },
         }).pipe(Effect.flip),
       ).toMatchObject({ requiredPermission: AuthSettingsWriteScope });
-      expect(handled).toBe(2);
+      expect(handled).toBe(4);
     }),
   );
 
@@ -573,6 +579,13 @@ describe("settings mutation authorization", () => {
             providerInstanceMutation,
           }).pipe(Effect.flip),
         ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
+        for (const relaxed of [true, false]) {
+          expect(
+            yield* client[WS_METHODS.serverUpdateSettings]({
+              patch: { providerAutomationRelaxed: { antigravity: relaxed } },
+            }).pipe(Effect.flip),
+          ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
+        }
         expect(
           yield* client[WS_METHODS.serverUpdateSettings]({
             patch: { secretProviders: { [SecretProviderId.make("personal")]: null } },

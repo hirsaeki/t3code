@@ -382,7 +382,7 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         models: [],
         setup: { canAuthenticate: true, canInstall: true },
         showInteractionModeToggle: false,
-        supportsConversationRollback: true,
+        supportsConversationRollback: false,
         supportsTextGeneration: false,
       });
       expect(yield* Ref.get(harness.probeCalls)).toBe(0);
@@ -413,6 +413,7 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
           status: "warning",
           version: "1.5.12",
           auth: { status: "unknown", ...(auth ? { type: auth.type } : {}) },
+          supportsConversationRollback: auth !== undefined && auth.type !== "oauth-personal",
           message:
             auth?.type === "gemini-api-key" || auth?.type === "agent-platform"
               ? `Antigravity is installed. Connect with ${auth.label} to load models.`

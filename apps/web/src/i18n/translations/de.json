@@ -10329,7 +10329,6 @@
   "daa0cf9a5aec4bc5": "Inaktivität erledigt keine Threads mit Pull Request. Mergen und Schließen schon.",
   "89416dc66d40ef67": "Textgenerierung",
   "aaf4ebc8a044adb8": "AI text helpers",
-  "339db843e1707e94": "Allow automatic titles and requested branch, commit, PR, review, and transcript helpers to send content to the configured models. They use those accounts' quota or API billing. Off keeps titles local and makes no helper model calls. Helpers never switch providers automatically.",
   "08fcdecfd4fd11ec": "Für Thread-Titel und andere generierte Texte. Die Versionskontrolle hat eine eigene Einstellung. Textgeneratoren aus „Anbieter“ erscheinen ebenfalls hier.",
   "6c72064a8b709f24": "Modell für Textgenerierung auf Standard zurücksetzen",
   "6560b4e16da91b06": "Modell für Textgenerierung nicht gespeichert",
@@ -13001,5 +13000,15 @@
   "27d76249d09eb69f": "Review-Leitfaden bereit",
   "faa3bb26abb39c93": "Review-Leitfaden fehlgeschlagen",
   "b7df38b7d8792d78": "Leitfaden öffnen",
-  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden"
+  "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden",
+  "7f9b58ed2ce2cf5d": "Gilt für Delegation, Workflows, Zeitpläne und Helfer für alle Konten dieses Anbieters auf diesem Gerät. Gelockerte Prüfungen erteilen keine vertragliche Erlaubnis. Erforderliche Einwilligungen, Kontogrenzen, bestätigte Authentifizierung und Sicherheitsrichtlinien gelten weiterhin. Ausschalten stellt die vorsichtigen Prüfungen vor dem nächsten Aufruf wieder her.",
+  "a77ac0c74727e726": "Lockert Automatisierungsprüfungen für geschäftliches OAuth. Delegation über privates OAuth und unbestätigte Authentifizierung bleiben gesperrt.",
+  "ad9f1e0209708e26": "Das Agent SDK erfordert weiterhin unterstützte API- oder Cloud-Authentifizierung; die Nutzung über Abonnements bleibt gesperrt.",
+  "70c77085b792ca77": "Native Codex-Automatisierung wird unterstützt. Verwaltete ChatGPT-Helfer benötigen weiterhin eine Einwilligung; andere verwaltete Automatisierungen bleiben gesperrt.",
+  "422ca0ae517a2901": "Unterstützte native Automatisierung bleibt verfügbar. Kontoberechtigungen und Administratorbeschränkungen gelten weiterhin.",
+  "7dd9825556b493e4": "Bestätigte lokale Routen und Kunden-API-Routen in OpenCode 2 bleiben verfügbar. Unbekannte Authentifizierung beim nachgelagerten Anbieter bleibt gesperrt.",
+  "85b1750921db2e82": "Nur vorsorgliche Automatisierungsbeschränkungen können gelockert werden. Nicht unterstützte oder unbekannte eingeschränkte Authentifizierung bleibt gesperrt.",
+  "5c38da1447e35185": "Automatisierungsrichtlinie",
+  "e7b6980212e44178": "Vorsorgliche Beschränkungen lockern",
+  "26f64b2553516763": "Erlaubt automatischen Titeln und angeforderten Helfern für Branches, Commits, PRs, Reviews und Transkripte, Inhalte an die konfigurierten Modelle zu senden. Sie nutzen das Kontingent oder die API-Abrechnung dieser Konten. Die Auswahl eines neuen verwalteten ChatGPT-Kontos schaltet dies aus, bis du es wieder aktivierst. Ausgeschaltet bleiben Titel lokal und es werden keine Helfermodelle aufgerufen. Helfer wechseln Anbieter niemals automatisch."
 }

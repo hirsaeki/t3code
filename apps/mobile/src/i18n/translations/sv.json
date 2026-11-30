@@ -3766,7 +3766,6 @@
   "3426d304db392999": "Strömning av svar",
   "89416dc66d40ef67": "Text generation",
   "aaf4ebc8a044adb8": "AI text helpers",
-  "a79d33f820640c24": "Allow automatic titles and requested text helpers to use the configured accounts' quota or API billing. Off keeps titles local. Choose helper models in web or desktop settings; providers never switch automatically.",
   "006f2c2416a56768": "Förhandsvisningswebbläsare",
   "19e1f74805f4a1fb": "Agenters webbläsaråtkomst",
   "74d09db9719594eb": "Låt agenter använda förhandsvisningswebbläsaren i appen.",
@@ -5694,5 +5693,15 @@
   "ad208e3e32c85029": "Dölj alla",
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Verktygsanrop i chatten",
-  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid."
+  "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
+  "7f9b58ed2ce2cf5d": "Gäller delegering, arbetsflöden, scheman och hjälpfunktioner för alla konton hos den här leverantören på enheten. Lättade kontroller ger inget avtalsmässigt tillstånd. Nödvändigt samtycke, kontogränser, verifierad autentisering och säkerhetspolicyer gäller fortfarande. Stäng av för att återställa försiktiga kontroller före nästa anrop.",
+  "a77ac0c74727e726": "Lättar på automatiseringskontroller för företags-OAuth. Delegering med konsument-OAuth och overifierad autentisering förblir blockerade.",
+  "ad9f1e0209708e26": "Agent SDK kräver fortfarande API- eller molnautentisering som stöds; användning via prenumeration förblir blockerad.",
+  "70c77085b792ca77": "Inbyggd Codex-automatisering stöds. Hanterade ChatGPT-hjälpfunktioner kräver fortfarande samtycke; annan hanterad automatisering förblir blockerad.",
+  "422ca0ae517a2901": "Inbyggd automatisering som stöds är fortsatt tillgänglig. Kontobehörigheter och administratörens begränsningar gäller fortfarande.",
+  "7dd9825556b493e4": "Verifierade lokala anslutningar och kund-API-anslutningar i OpenCode 2 är fortsatt tillgängliga. Okänd autentisering hos den underliggande leverantören förblir blockerad.",
+  "85b1750921db2e82": "Endast försiktighetsbegränsningar för automatisering kan lättas. Begränsad autentisering som är okänd eller inte stöds förblir blockerad.",
+  "5c38da1447e35185": "Automatiseringspolicy",
+  "d989b05f1ba27e8c": "Lätta på försiktighetsbegränsningar för {provider}",
+  "a9d3f80ca852df2e": "Tillåter automatiska titlar och begärda texthjälpfunktioner att använda de valda kontonas kvot eller API-debitering. Om du väljer ett nytt hanterat ChatGPT-konto stängs detta av tills du aktiverar det igen. När det är av förblir titlar lokala. Välj hjälpmodeller i webb- eller skrivbordsinställningarna; leverantörer byts aldrig automatiskt."
 }

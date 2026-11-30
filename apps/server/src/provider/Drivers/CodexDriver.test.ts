@@ -252,6 +252,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
           yield* Deferred.succeed(resumeProbe, undefined);
         }
         const restored = yield* Fiber.join(refresh);
+        expect(restored.auth.executionIdentity).toMatch(/^[a-f0-9]{64}$/u);
         if (replacementTiming === "during-probe") {
           expect(catalogTokens).toEqual([]);
           expect(restored.models).toEqual([]);
@@ -303,6 +304,7 @@ it.layer(layerTest)("CodexDriver", (it) => {
         const after = Option.getOrThrow(yield* Fiber.join(disconnected));
         expect(after.auth.status).toBe("unauthenticated");
         expect(after.auth.email).toBeUndefined();
+        expect(after.auth.executionIdentity).toBeUndefined();
         expect(after.installed).toBe(true);
         expect(after.models).toEqual([]);
         expect(Option.isNone(yield* store.get)).toBe(true);
