@@ -390,24 +390,34 @@ function setup() {
 function setupPermissions(settings: ServerSettings = DEFAULT_SERVER_SETTINGS) {
   appAtomRegistry.set(
     sessionAtom(primaryId),
-    AsyncResult.success(session([AuthOrchestrationOperateScope, AuthSettingsWriteScope, AuthAccessWriteScope])),
+    AsyncResult.success(
+      session([AuthOrchestrationOperateScope, AuthSettingsWriteScope, AuthAccessWriteScope]),
+    ),
   );
   const config = state.config as Atom.Writable<unknown>;
-  const fixture = { cwd: "/Users/dev", environment: { platform: { os: "darwin" } }, keybindings: [], settings };
+  const fixture = {
+    cwd: "/Users/dev",
+    environment: { platform: { os: "darwin" } },
+    keybindings: [],
+    settings,
+  };
   appAtomRegistry.set(config, fixture);
-  state.updateSettings.mockImplementation(async ({ input }: { input: { patch: ServerSettingsPatch } }) => {
-    const updated = { ...settings, ...input.patch };
-    appAtomRegistry.set(config, { ...fixture, settings: updated });
-    return AsyncResult.success(updated);
-  });
+  state.updateSettings.mockImplementation(
+    async ({ input }: { input: { patch: ServerSettingsPatch } }) => {
+      const updated = { ...settings, ...input.patch };
+      appAtomRegistry.set(config, { ...fixture, settings: updated });
+      return AsyncResult.success(updated);
+    },
+  );
 }
 
 async function chooseSupervisedAndApproval() {
-  const radio = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find(
-    (element) => element.closest("label")?.textContent?.includes("Supervised"),
+  const radio = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((element) =>
+    element.closest("label")?.textContent?.includes("Supervised"),
   );
   const approval = [...document.querySelectorAll<HTMLElement>('[role="checkbox"]')].find(
-    (element) => element.closest("label")?.textContent?.includes("Require approval for new devices"),
+    (element) =>
+      element.closest("label")?.textContent?.includes("Require approval for new devices"),
   );
   expect(radio).toBeDefined();
   expect(approval).toBeDefined();
@@ -438,7 +448,9 @@ it("saves both explicit choices on this host before enabling Start and retries a
   await click("Confirm permissions");
   expect(state.updateSettings).toHaveBeenCalledWith({
     environmentId: primaryId,
-    input: { patch: { defaultRuntimeMode: "approval-required", requireConnectDeviceApproval: true } },
+    input: {
+      patch: { defaultRuntimeMode: "approval-required", requireConnectDeviceApproval: true },
+    },
   });
   expect(button("Start").disabled).toBe(true);
   // A successful RPC that does not return the requested settings must not complete setup.
@@ -458,11 +470,19 @@ it("shows permissions without allowing a restricted connection to change them", 
     cwd: "/Users/dev",
     environment: { platform: { os: "darwin" } },
     keybindings: [],
-    settings: { ...DEFAULT_SERVER_SETTINGS, defaultRuntimeMode: "auto", requireConnectDeviceApproval: true },
+    settings: {
+      ...DEFAULT_SERVER_SETTINGS,
+      defaultRuntimeMode: "auto",
+      requireConnectDeviceApproval: true,
+    },
   });
   await using _screen = await mountWelcome();
   expect(pageText()).toContain("Require approval for new devices");
-  expect([...document.querySelectorAll('[role="radio"]')].every((radio) => radio.hasAttribute("disabled") || radio.getAttribute("aria-disabled") === "true")).toBe(true);
+  expect(
+    [...document.querySelectorAll('[role="radio"]')].every(
+      (radio) => radio.hasAttribute("disabled") || radio.getAttribute("aria-disabled") === "true",
+    ),
+  ).toBe(true);
   await click("Start");
   await vi.waitFor(() => expect(state.onDone).toHaveBeenCalledOnce());
   expect(state.updateSettings).not.toHaveBeenCalled();

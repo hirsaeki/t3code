@@ -318,7 +318,9 @@ export function WelcomePage({
                 canDiscover={canImportProjects}
                 onDiscover={() => setDiscoverProjects(true)}
               />
-              {showPhone && permissions.ready ? <PhoneSection environmentId={environmentId} /> : null}
+              {showPhone && permissions.ready ? (
+                <PhoneSection environmentId={environmentId} />
+              ) : null}
             </div>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
               {agentReady ? (

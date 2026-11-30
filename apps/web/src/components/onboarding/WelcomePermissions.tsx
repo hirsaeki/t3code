@@ -15,7 +15,11 @@ import { useRef, useState } from "react";
 import { serverEnvironment } from "../../state/server";
 import { environmentSession, readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { runtimeModeConfig, runtimeModeDenial, runtimeModeOptions } from "../chat/runtimeModeConfig";
+import {
+  runtimeModeConfig,
+  runtimeModeDenial,
+  runtimeModeOptions,
+} from "../chat/runtimeModeConfig";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Radio, RadioGroup } from "../ui/radio-group";
@@ -52,7 +56,8 @@ export function useWelcomePermissions(environmentId: EnvironmentId, config: Serv
   if (approvalChoice !== null && approvalChoice === currentApproval) setApprovalChoice(null);
   const mode = (canEditMode ? modeChoice : null) ?? currentMode;
   const approval = (canEditApproval ? approvalChoice : null) ?? currentApproval;
-  const confirmed = confirmation !== null && confirmation.mode === mode && confirmation.approval === approval;
+  const confirmed =
+    confirmation !== null && confirmation.mode === mode && confirmation.approval === approval;
   const needsConfirmation = canEditMode || canEditApproval;
   const waiting =
     session._tag === "Initial" ||
@@ -74,14 +79,17 @@ export function useWelcomePermissions(environmentId: EnvironmentId, config: Serv
       setConfirmation({ mode, approval });
       return;
     }
-    const failed = () => toastManager.add({
-      type: "error",
-      title: gt("Setting not saved"),
-      description: gt("Your settings could not be saved. Try again."),
-    });
-    if (!requiredScopesForServerSettingsPatch(patch).every((scope) =>
-      readEnvironmentScope(environmentId, scope),
-    )) {
+    const failed = () =>
+      toastManager.add({
+        type: "error",
+        title: gt("Setting not saved"),
+        description: gt("Your settings could not be saved. Try again."),
+      });
+    if (
+      !requiredScopesForServerSettingsPatch(patch).every((scope) =>
+        readEnvironmentScope(environmentId, scope),
+      )
+    ) {
       failed();
       return;
     }
@@ -137,10 +145,13 @@ export function WelcomePermissions({
 }) {
   const gt = useGT();
   const m = useMessages();
-  const { mode, approval, policy, canEditMode, canEditApproval, confirmed, saving, waiting } = permissions;
+  const { mode, approval, policy, canEditMode, canEditApproval, confirmed, saving, waiting } =
+    permissions;
   return (
     <fieldset disabled={disabled || saving || waiting} className="space-y-4">
-      {waiting ? <p className="text-sm text-muted-foreground">{gt("Waiting for permissions…")}</p> : null}
+      {waiting ? (
+        <p className="text-sm text-muted-foreground">{gt("Waiting for permissions…")}</p>
+      ) : null}
       {mode !== undefined ? (
         <div className="space-y-2">
           <p className="text-sm font-medium text-foreground">
@@ -188,7 +199,9 @@ export function WelcomePermissions({
               {gt("Require approval for new devices")}
             </span>
             <span className="block text-xs text-muted-foreground">
-              {gt("Without approval, any device signed in to your T3 Connect account can open this computer when it is linked.")}
+              {gt(
+                "Without approval, any device signed in to your T3 Connect account can open this computer when it is linked.",
+              )}
             </span>
           </span>
         </label>
@@ -200,7 +213,11 @@ export function WelcomePermissions({
           disabled={confirmed || saving || waiting}
           onClick={() => void permissions.confirm()}
         >
-          {saving ? gt("Saving…") : confirmed ? gt("Permissions confirmed") : gt("Confirm permissions")}
+          {saving
+            ? gt("Saving…")
+            : confirmed
+              ? gt("Permissions confirmed")
+              : gt("Confirm permissions")}
         </Button>
       ) : null}
     </fieldset>
