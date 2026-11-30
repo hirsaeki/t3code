@@ -2303,10 +2303,12 @@ it.effect(
       assert.equal(replay.projection.messages.length, 1);
       assert.equal(replay.projection.runs.length, 1);
     }).pipe(
-      Effect.provide(makeHarness({}).layer),
       Effect.provide(
-        ServerConfig.layerTest(process.cwd(), { prefix: "t3-owner-launch-replay-" }).pipe(
-          Layer.provideMerge(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+        Layer.mergeAll(
+          makeHarness({}).layer,
+          ServerConfig.layerTest(process.cwd(), { prefix: "t3-owner-launch-replay-" }).pipe(
+            Layer.provideMerge(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+          ),
         ),
       ),
     ),
