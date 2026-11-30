@@ -25,6 +25,7 @@ import {
   createStagePatchedDependencies,
   createStageWorkspaceConfig,
   resolveFffNativeDependencies,
+  resolveResourceMonitorRustTargets,
   STAGE_INSTALL_ARGS,
 } from "./build-desktop-artifact.ts";
 import { assertLinuxArm64PageCompatibility } from "./lib/linux-arm64-sea.ts";
@@ -32,6 +33,7 @@ import { selectCliRuntimeExternalDependencies } from "./lib/cli-external-package
 import { signWithJsign } from "./lib/windows-jsign.ts";
 import { windowsSystemTar } from "./lib/windows-tar.ts";
 import { resolveCatalogDependencies } from "./lib/resolve-catalog.ts";
+import { stageCargoNotices, stageDistributionNotices } from "./lib/staged-licenses.ts";
 
 const BuildPlatform = Schema.Literals(["mac", "linux", "win"]);
 const BuildArch = Schema.Literals(["arm64", "x64"]);
@@ -203,6 +205,12 @@ const stageRuntimeExternals = Effect.fn("stageRuntimeExternals")(function* (inpu
     }),
     "vp install --prod (cli archive runtime externals)",
   );
+
+  yield* stageDistributionNotices({
+    repoRoot: input.repoRoot,
+    stageDirectory: input.stageDir,
+    bundle: "cli",
+  });
 
   const platformKey = cliArchivePlatformKey(input.platform, input.arch);
   const prebuildsDir = path.join(input.stageDir, "node_modules/node-pty/prebuilds");
@@ -636,6 +644,13 @@ const buildCliArchive = Effect.fn("buildCliArchive")(function* (input: {
   yield* fs.copyFile(builtExecutable, path.join(contentDir, executableName));
   yield* stageWebClient(webClient, path.join(contentDir, "client"));
   yield* fs.copy(resourceMonitorDir, path.join(contentDir, "resource-monitor"));
+  yield* stageCargoNotices({
+    repoRoot,
+    manifestPath: path.join(repoRoot, "native/resource-monitor/Cargo.toml"),
+    targets: resolveResourceMonitorRustTargets(input.platform, input.arch),
+    destinationDirectory: path.join(contentDir, "resource-monitor"),
+    bundle: "resource-monitor",
+  });
   yield* stageRuntimeExternals({
     repoRoot,
     stageDir: contentDir,

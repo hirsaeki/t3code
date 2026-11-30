@@ -32,7 +32,7 @@ class TelemetryIdentityReadError extends Schema.TaggedError<TelemetryIdentityRea
   },
 ) {
   override get message(): string {
-    return `Failed to read anonymous telemetry identity at '${this.filePath}'.`;
+    return `Failed to read pseudonymous telemetry identity at '${this.filePath}'.`;
   }
 }
 
@@ -44,7 +44,7 @@ export class TelemetryAnonymousIdGenerationError extends Schema.TaggedError<Tele
   },
 ) {
   override get message(): string {
-    return `Failed to generate anonymous telemetry identity for '${this.filePath}'.`;
+    return `Failed to generate pseudonymous telemetry identity for '${this.filePath}'.`;
   }
 }
 
@@ -56,7 +56,7 @@ export class TelemetryAnonymousIdPersistenceError extends Schema.TaggedError<Tel
   },
 ) {
   override get message(): string {
-    return `Failed to persist anonymous telemetry identity at '${this.filePath}'.`;
+    return `Failed to persist pseudonymous telemetry identity at '${this.filePath}'.`;
   }
 }
 

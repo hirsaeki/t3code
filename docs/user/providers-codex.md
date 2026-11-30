@@ -4,23 +4,43 @@ Use your ChatGPT plan or an existing Codex CLI login to code in T3 Code.
 
 ## Connect with ChatGPT
 
-Connect during onboarding or in **Settings → Providers**. For a remote machine,
-select that environment first. T3 Code handles Codex installation; sign in on
-OpenAI and allow sharing of your ChatGPT plan.
+In the local **t3-fork desktop app**, connect during onboarding or in
+**Settings → Providers**. Sign in on OpenAI and explicitly allow sharing of your
+ChatGPT plan. This is your own connection for your own requests; it is not a
+shared-account service for other users.
 
-Manage shared usage and credits in ChatGPT through **Manage usage** in T3 Code.
-If a request uses a feature that ChatGPT sharing does not support, use another
-provider for that request.
+The fork disables this managed connection on web and remote servers, including
+reuse of previously copied credentials. Remote handoff and credential import
+fail before starting OAuth, writing secrets, or stopping sessions. Use
+[an existing native Codex CLI login](#use-an-existing-codex-login) on those machines.
 
-Fast and Ultrafast speeds are unavailable with this connection. To use the speed
-options your account supports, [use an existing Codex login](#use-an-existing-codex-login).
+This boundary is deliberately narrower than all documented OpenAI deployment
+options. The [Sign in with ChatGPT terms](https://openai.com/policies/sign-in-with-chatgpt-terms/)
+(effective November 4, 2026) restrict persistent tokens to local user-controlled
+storage and prohibit pooling or using one person's plan for another person's
+requests. The [self-hosted VM guide](https://developers.openai.com/siwc/token-sharing-open-source/self-hosted-vms)
+also describes protected transfers to a VM controlled by the same user. The fork
+has not established which remote deployments satisfy both sets of conditions,
+so it does not silently enable that persistence. This restriction concerns the
+fork's Sign in with ChatGPT integration; native Codex authentication follows
+[OpenAI's Codex authentication guide](https://learn.chatgpt.com/docs/auth).
 
-When reconnecting, choose the same account in T3 Code and on OpenAI's sign-in
-page. Disconnecting stops running threads but keeps their history and lets you
-reconnect later.
+Credentials are stored by the local server under its state directory in the
+restricted server secret store, not browser storage. File permissions are an
+access boundary, not encryption or protection against the same OS user. Protect
+backups and the machine account. Sign out to remove the active connection and
+stop its running threads; manage/revoke the app's grant in ChatGPT as needed.
+Deleting credentials does not delete thread history or copies in backups.
 
-If remote sign-in cannot return automatically, paste the full URL from the final
-localhost page into the sign-in panel, even if that page could not load.
+Manage shared usage and credits in ChatGPT through **Manage usage**. Helpers are
+separately opt-in and may consume this plan's quota; see
+[AI text helpers](./project-settings.md#ai-text-helpers).
+Fast and Ultrafast speeds remain unavailable with this managed connection; use
+an existing Codex login for speed options supported by that account.
+
+When reconnecting, choose the same account in the app and on OpenAI's sign-in
+page. Disconnecting or switching accounts keeps thread history. A new account
+may receive the existing conversation when you continue that thread.
 
 ## Use an existing Codex login
 
@@ -71,7 +91,9 @@ Connecting accounts through T3 Code leaves your CLI login unchanged.
 
 A shared Codex home with a shadow home lets work and personal accounts continue
 the same threads. The accounts share Codex sessions and configuration while keeping
-their own login and available models.
+their own login and available models. This is **not work/personal data isolation**:
+continuing a shared thread can send its previous content to the newly selected account.
+Only use it when both accounts are authorized to receive that content.
 
 Keep your first account in `~/.codex`. On the environment's machine, sign the
 second account into a fresh directory:

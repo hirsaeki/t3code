@@ -7,6 +7,7 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Fiber from "effect/Fiber";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
@@ -143,12 +144,12 @@ const analyticsLayerWith = (client: HttpClient.HttpClient, policy?: ManagedPolic
  * flushes run against a client that answers every send with `respond`.
  * Returns the sent batches.
  */
-const sendFor = (
+const sendFor = <E = never>(
   minutes: number,
   respond: Respond,
   record: Effect.Effect<
     void,
-    never,
+    E,
     AnalyticsService.AnalyticsService | Effect.Services<typeof getTelemetryIdentity>
   > = recordTwentyEvents,
   policy?: ManagedPolicyDocument,
@@ -180,20 +181,34 @@ const sendFor = (
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService test", (it) => {
   it.effect("waits for desktop shell consent and honors a late telemetry opt-out", () =>
     Effect.gen(function* () {
-      const env: NodeJS.ProcessEnv = { T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1" };
+      const env: NodeJS.ProcessEnv = {
+        T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING: "1",
+        T3CODE_TELEMETRY_ENABLED: undefined,
+        T3CODE_POSTHOG_HOST: "http://localhost",
+        T3CODE_POSTHOG_KEY: "phc_test_key",
+        WSL_DISTRO_NAME: undefined,
+      };
       const batches = yield* sendFor(
         0,
         respondWithStatus(204),
         Effect.gen(function* () {
           const analytics = yield* AnalyticsService.AnalyticsService;
+          const fs = yield* FileSystem.FileSystem;
+          const { anonymousIdPath } = yield* ServerConfig.ServerConfig;
+          assert.isFalse(yield* fs.exists(anonymousIdPath));
           yield* analytics.record("test.before-discovery");
           yield* analytics.flush;
           env.T3CODE_TELEMETRY_ENABLED = "false";
           delete env.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING;
           yield* analytics.record("test.opted-out");
           yield* analytics.flush;
+          assert.isFalse(yield* fs.exists(anonymousIdPath));
           env.T3CODE_TELEMETRY_ENABLED = "true";
           yield* analytics.record("test.allowed");
+          yield* analytics.flush;
+          assert.isTrue(yield* fs.exists(anonymousIdPath));
+          yield* analytics.record("test.revoked-before-flush");
+          env.T3CODE_TELEMETRY_ENABLED = "false";
           yield* analytics.flush;
         }),
       ).pipe(Effect.provideService(HostProcess.Environment, env));
@@ -420,47 +435,48 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("AnalyticsService
     }),
   );
 
-  it.effect("does not send batch requests when telemetry is disabled", () =>
+  it.effect.each([
+    {},
+    {
+      T3CODE_TELEMETRY_ENABLED: false,
+      T3CODE_POSTHOG_KEY: "test",
+      T3CODE_POSTHOG_HOST: "http://localhost",
+    },
+    { T3CODE_TELEMETRY_ENABLED: true },
+    { T3CODE_TELEMETRY_ENABLED: true, T3CODE_POSTHOG_KEY: "test" },
+    { T3CODE_TELEMETRY_ENABLED: true, T3CODE_POSTHOG_HOST: "http://localhost" },
+  ])("does not initialize identity or send without opt-in and a collector (%j)", (config) =>
     Effect.gen(function* () {
-      const capturedPaths: Array<string> = [];
-      const layerServerConfig = ServerConfig.ServerConfig.layerTest(process.cwd(), {
-        prefix: "t3-telemetry-disabled-",
+      const requests: Array<string> = [];
+      const client = HttpClient.make((request) => {
+        requests.push(request.url);
+        return respondWithStatus(204)(request);
       });
-      const layerTelemetry = AnalyticsService.layer.pipe(Layer.provideMerge(layerServerConfig));
-      const layerConfig = ConfigProvider.layer(
-        ConfigProvider.fromUnknown({
-          T3CODE_TELEMETRY_ENABLED: false,
-          T3CODE_POSTHOG_KEY: "phc_test_key",
-          T3CODE_POSTHOG_HOST: "http://localhost",
-        }),
-      );
-      const layerBatchServer = HttpServer.serve(
-        Effect.gen(function* () {
-          const request = yield* HttpServerRequest.HttpServerRequest;
-          capturedPaths.push(request.url);
-          return HttpServerResponse.jsonUnsafe({});
-        }),
-      );
-      const layerRuntime = layerTelemetry.pipe(
-        Layer.provide(layerConfig),
-        Layer.provide(
-          Layer.mergeAll(
-            Layer.succeed(HostProcess.Platform, "linux"),
-            Layer.succeed(HostProcess.Architecture, "arm64"),
-            ManagedPolicy.layerTest(),
+      yield* Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const { anonymousIdPath } = yield* ServerConfig.ServerConfig;
+        const analytics = yield* AnalyticsService.AnalyticsService;
+        assert.isFalse(yield* fs.exists(anonymousIdPath));
+        assert.isFalse(yield* analytics.record("test.disabled", { index: 1 }));
+        yield* analytics.recordOwners([{ source: "device", ownerId: "a".repeat(64) }], "client");
+        yield* analytics.flush;
+        yield* TestClock.adjust("20 seconds");
+        assert.isFalse(yield* fs.exists(anonymousIdPath));
+      }).pipe(
+        Effect.provide(
+          AnalyticsService.layer.pipe(
+            Layer.provideMerge(
+              ServerConfig.ServerConfig.layerTest(process.cwd(), {
+                prefix: "t3-telemetry-disabled-",
+              }),
+            ),
+            Layer.provide(ConfigProvider.layer(ConfigProvider.fromUnknown(config))),
+            Layer.provide(Layer.succeed(HttpClient.HttpClient, client)),
+            Layer.provide(ManagedPolicy.layerTest()),
           ),
         ),
-        Layer.provideMerge(NodeHttpServer.layerTest),
       );
-
-      yield* Effect.gen(function* () {
-        yield* Layer.launch(layerBatchServer).pipe(Effect.forkScoped);
-        const analytics = yield* AnalyticsService.AnalyticsService;
-        yield* analytics.record("test.disabled", { index: 1 });
-        yield* analytics.flush;
-      }).pipe(Effect.provide(layerRuntime));
-
-      assert.deepEqual(capturedPaths, []);
+      assert.deepEqual(requests, []);
     }),
   );
 });

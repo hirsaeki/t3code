@@ -4,6 +4,7 @@ import {
   CheckpointScopeId,
   CommandId,
   EnvironmentId,
+  GuestMessageId,
   MessageId,
   NodeId,
   ORCHESTRATION_V2_WS_METHODS,
@@ -49,6 +50,7 @@ import {
   promoteQueuedRun,
   revertThreadCheckpoint,
   resumeThreadQueue,
+  resolveGuestMessage,
   startThreadTurn,
 } from "./commands.ts";
 
@@ -1019,3 +1021,24 @@ describe("V2 environment commands", () => {
     }).pipe(Effect.provide(layerTestRandom)),
   );
 });
+
+it.effect.each([false, true])(
+  "forwards only explicit guest API billing approval (%s)",
+  (approved) =>
+    Effect.gen(function* () {
+      const commands: OrchestrationV2Command[] = [];
+      const supervisor = yield* makeSupervisor({ commands, projects: [] });
+      const instanceId = ProviderInstanceId.make("approved-api-account");
+      yield* resolveGuestMessage({
+        commandId: CommandId.make("send-guest-api"),
+        threadId: ThreadId.make("thread-1"),
+        guestMessageId: GuestMessageId.make("guest-1"),
+        decision: "send",
+        ...(approved ? { apiBillingApprovedFor: instanceId } : {}),
+      }).pipe(Effect.provideService(EnvironmentSupervisor.EnvironmentSupervisor, supervisor));
+      const command = commands[0];
+      expect(command?.type).toBe("message.dispatch");
+      if (command?.type !== "message.dispatch") throw new Error("Expected guest dispatch");
+      expect(command.guestApiBillingApprovedFor).toBe(approved ? instanceId : undefined);
+    }).pipe(Effect.provide(layerTestRandom)),
+);

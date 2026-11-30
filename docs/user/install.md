@@ -1,78 +1,80 @@
-# Install T3 Code
+# Install t3-fork
 
-T3 Code runs coding agents on your computer and lets you control them from its
+t3-fork runs coding agents on your computer and lets you control them from its
 desktop, web, or mobile app. Set up the machine where the agents will work first.
 
 ## Requirements
 
 You need an installed, authenticated provider before starting a thread. You can
-launch T3 Code and configure providers afterwards.
+launch t3-fork and configure providers afterwards.
 
 ## Command line
 
 ```bash
-curl -fsSL https://t3.codes/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/hirsaeki/t3code/main/scripts/install.sh | sh
 ```
 
 On Windows, in PowerShell:
 
 ```powershell
-irm https://t3.codes/install.ps1 | iex
+irm https://raw.githubusercontent.com/hirsaeki/t3code/main/scripts/install.ps1 | iex
 ```
 
-This installs the `t3` command to `~/.local/bin`. If that folder is not on your
+These installers require a published fork release. They install the `t3-fork`
+command to `~/.local/bin`. If that folder is not on your
 `PATH` yet, the installer says so and, for zsh, bash on Linux, and fish, prints
-a command to add it. On Windows, `t3` works in the same PowerShell window right
-away; add the folder to your `PATH` for new windows. If a `t3` that the
+a command to add it. On Windows, `t3-fork` works in the same PowerShell window right
+away; add the folder to your `PATH` for new windows. If a `t3-fork` that the
 installer or the desktop app did not create is already there, it leaves that
 one alone and stops. Set `T3CODE_CHANNEL=nightly` to install the nightly train, or
 `T3CODE_VERSION` to pin an exact version.
 
-| Task                                  | Command                                                                 |
-| ------------------------------------- | ----------------------------------------------------------------------- |
-| Start the server and open the web app | `t3`                                                                    |
-| Start the server without a browser    | `t3 serve`                                                              |
-| Use it from your other devices        | `t3 up` ([details](./remote-access.md))                                 |
-| Keep it running in the background     | `t3 service install` ([details](./background-service.md))               |
-| Move to the newest release            | `t3 update`                                                             |
-| Reclaim database space                | `t3 doctor` ([details](./background-service.md#reclaim-database-space)) |
-| Remove it again                       | `t3 uninstall`                                                          |
+| Task                                  | Command                                                                      |
+| ------------------------------------- | ---------------------------------------------------------------------------- |
+| Start the server and open the web app | `t3-fork`                                                                    |
+| Start the server without a browser    | `t3-fork serve`                                                              |
+| Use it from your other devices        | `t3-fork up` ([details](./remote-access.md))                                 |
+| Keep it running in the background     | `t3-fork service install` ([details](./background-service.md))               |
+| Move to the newest release            | `t3-fork update`                                                             |
+| Reclaim database space                | `t3-fork doctor` ([details](./background-service.md#reclaim-database-space)) |
+| Remove it again                       | `t3-fork uninstall`                                                          |
 
-Run `t3 help` or `t3 --help` for the full reference. To start in a new working
-directory, use an explicit path such as `t3 ./my-project`. A bare directory name
+Run `t3-fork help` or `t3-fork --help` for the full reference. To start in a new working
+directory, use an explicit path such as `t3-fork ./my-project`. A bare directory name
 is accepted only if it already exists.
 
-If `t3` or `t3 start` reports an already running server, run the `t3 pair`
+If `t3-fork` or `t3-fork start` reports an already running server, run the `t3-fork pair`
 command it names and open the pairing URL to connect to that server. Stop it
 before starting a replacement, or use a different `--base-dir` for an
 independent server.
 
-To try T3 Code once without installing it, run `npx t3@latest` instead (needs
-Node.js for `npx`). It offers to install the `t3` command first. If you say no,
-it asks again at the next minor release, and `npx t3 install` installs it later.
-`npx t3` always runs the version npm picked, even when a `t3` is installed. On
-the nightly train, run your installed `t3` (for example `t3 connect`), not
-`npx t3`, which runs the latest stable release.
+When this fork's npm launcher has been published, `npx t3-fork@latest` lets you
+try it without installing it (needs Node.js for `npx`). It offers to install the
+`t3-fork` command first. If you say no, it asks again at the next minor release,
+and `npx t3-fork install` installs it later. `npx t3-fork` always runs the version
+npm picked, even when a `t3-fork` is installed. On the nightly train, run your
+installed `t3-fork` (for example `t3-fork connect`); `npx t3-fork` uses the latest
+stable release. Publishing the fork package is a separate maintainer operation.
 
 ### Intel Macs
 
-There is no `t3` executable for Intel Macs (the desktop app is available). To
+There is no standalone `t3-fork` executable for Intel Macs. To
 run a server there, build it from source with `vp`, which provides the Node version it needs
 ([Install vp](../operations/00_development.md#first-checkout)):
 
 ```bash
-git clone https://github.com/pingdotgg/t3code
+git clone https://github.com/hirsaeki/t3code
 cd t3code && vp i && vp run build:desktop
 node apps/server/dist/bin.mjs
 ```
 
-`t3 update` and the background service do not apply to a server run this way;
+`t3-fork update` and the background service do not apply to a server run this way;
 update it with `git pull` and a rebuild.
 
 ## Desktop app
 
-Download a release from [GitHub Releases](https://github.com/pingdotgg/t3code/releases),
-or use a package manager:
+Download a build from [this fork's GitHub Releases](https://github.com/hirsaeki/t3code/releases).
+The package-manager entries below distribute upstream T3 Code; they do not install this fork.
 
 | Platform           | Install                                                      |
 | ------------------ | ------------------------------------------------------------ |
@@ -92,11 +94,11 @@ architecture with `uname -m`: for `x86_64`, choose a file ending in
 `arm64.deb`.
 
 To launch an AppImage, open a terminal in its download folder. Replace
-`T3-Code.AppImage` below with the exact filename you downloaded:
+`downloaded-app.AppImage` below with the exact filename you downloaded:
 
 ```bash
-chmod +x ./T3-Code.AppImage
-./T3-Code.AppImage
+chmod +x ./downloaded-app.AppImage
+./downloaded-app.AppImage
 ```
 
 The `.deb` updates itself like the other desktop builds. It asks for your
@@ -107,9 +109,9 @@ The AUR packages support x86_64 and ARM64.
 Update AUR installs with your AUR helper, such as `yay -Syu`, instead of the
 in-app updater.
 
-### Nix (nixpkgs)
+### Upstream Nix package (nixpkgs)
 
-T3 Code is maintained in [nixpkgs](https://github.com/NixOS/nixpkgs/tree/nixos-unstable/pkgs/by-name/t3/t3code).
+Upstream T3 Code is maintained in [nixpkgs](https://github.com/NixOS/nixpkgs/tree/nixos-unstable/pkgs/by-name/t3/t3code).
 The command above installs from `nixos-unstable` and requires Nix 2.30 or later with
 `nix-command` and `flakes` enabled. Launch the desktop app with `t3code-desktop`;
 the package also includes the `t3` command.
@@ -129,21 +131,23 @@ Home Manager, update your configuration's nixpkgs input or channel and rebuild.
 Nix manages both the desktop app and the bundled
 `t3` command; use Nix to update them instead of the in-app updater or `t3 update`.
 
-### The `t3` command
+<a id="the-t3-command"></a>
 
-The desktop app includes the `t3` command-line tool. A new install sets it up
+### The `t3-fork` command
+
+The fork's desktop app includes the `t3-fork` command-line tool. A new install sets it up
 on first launch; after an update, or any time, choose **Install** next to
-**t3 command** in **Settings → About**. On macOS and Linux it adds a `t3` link
+**t3 command** in **Settings → About**. On macOS and Linux it adds a `t3-fork` link
 in `~/.local/bin` (or `~/bin`); on Windows it adds the app's command folder to
 your `PATH`. Open a new terminal afterwards. If the folder is not on your
 `PATH`, **Add to PATH** on the Welcome page or in **Settings → About** adds one
 line to your shell's startup file. **Remove** takes it off, and the app does not
-add it again. If you already have another `t3`, it stays as it is.
+add it again. If you already have another `t3-fork`, it stays as it is.
 
 ### Windows Subsystem for Linux
 
 Choose a WSL distro in **Settings → Sharing & access** to run agents and projects
-there. Install the provider CLIs inside that distro. T3 Code installs its own
+there. Install the provider CLIs inside that distro. t3-fork installs its own
 server runtime there automatically; the first launch after an app update can
 take longer.
 
@@ -152,24 +156,25 @@ take longer.
 With the desktop app already running on the same machine:
 
 ```bash
-t3 app
+t3-fork app
 ```
 
 This opens a new thread for the current directory, adding the project if needed.
-Pass a path, such as `t3 app ../my-project`, to open another directory. It requires
+Pass a path, such as `t3-fork app ../my-project`, to open another directory. It requires
 the desktop app, so a standalone server or an SSH session is not enough. If the
 command cannot reach the app, start or update the desktop app and try again.
 
 ### Drop a folder on the sidebar
 
 Drag one or more folders from Finder, Explorer, or your file manager onto the
-sidebar. Each one opens as a project on this computer, the same as `t3 app`.
+sidebar. Each one opens as a project on this computer, the same as `t3-fork app`.
 Files dropped on a thread still attach to that thread. Browsers do not share
 folder paths, so in the web app use **Add project** instead.
 
 ## Mobile app
 
-Install T3 Code from the
+For this fork's app, follow the [mobile development guide](../internals/13_mobile-development.md).
+The store and beta distributions below belong to upstream T3 Code. The upstream app is available from the
 [App Store](https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824) or
 [Google Play](https://play.google.com/store/apps/details?id=com.t3tools.t3code).
 The phone connects to a server on another machine. Follow
@@ -250,6 +255,28 @@ For provider-specific setup and accounts, see [Codex](./providers-codex.md),
 [Pi](./providers-pi.md), [Muse Code](./providers-muse.md), [fx](./providers-fx.md), and
 [ACP Registry agents](./providers-acp.md).
 
+### Native-agent data and accounts
+
+Before adding an agent, check the executable or package source, its license for the version you
+install, the account it will use, and who bills the selected model. ACP agents, Pi extensions,
+fx backends, and OpenCode providers can connect services beyond the agent itself. A provider
+appearing in T3 or the ACP Registry does not mean T3 has approved every downstream integration.
+
+| Integration                                               | Where to review the connection                                                                                                                                                                                           |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| [ACP Registry or local command](./providers-acp.md)       | Open the agent's **Source** and **Docs**, review its own license and sign-in methods, then confirm the model service's data-use and billing terms. A wrapper and its underlying provider may have different maintainers. |
+| [Pi](./providers-pi.md)                                   | Check Pi's configured provider and installed extensions/packages, including their source and licenses. The selected provider or gateway determines the account, data policy, and charges.                                |
+| [fx](./providers-fx.md)                                   | Check the selected backend, its login, endpoint, and billing terms in native fx settings. A custom compatible endpoint is operated by its configured owner.                                                              |
+| [OpenCode](./providers-opencode.md)                       | Check its providers, plugins, and server operator. An external server controls its own credentials and model connections.                                                                                                |
+| [Muse Code](./providers-muse.md#native-data-use-settings) | Check native Contributor mode on the environment before your first session.                                                                                                                                              |
+
+T3 applies its project/provider allowlist and registry integrity checks, while native agents
+manage their own downstream connections and accounts. Download integrity confirms that an
+artifact matches its declared checksum; it does not certify its license, authentication terms,
+or data practices. Keep native account configuration with the agent and use documented sign-in
+or explicitly configured API keys. Adding a provider does not turn a consumer login into a
+general-purpose credential for unrelated services.
+
 ### Provider check timeouts
 
 If a provider works in its CLI but T3 Code reports a timeout while checking it,
@@ -257,7 +284,7 @@ allow more time in the T3 server's environment. For example, give Codex and
 Claude readiness checks 60 seconds:
 
 ```bash
-T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 t3 serve
+T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 t3-fork serve
 ```
 
 For a remote environment, set these on the machine running the T3 server.
@@ -299,3 +326,18 @@ installation, update checks, and shutdown limits keep their existing behavior.
 - [Running in the background](./background-service.md): keep a host available.
 - [Updating T3 Code](./updating.md): update the app and connected servers.
 - [Managed policy](./managed-policy.md): configure T3 Code for everyone on a machine.
+
+### Release server throttling
+
+The shell, PowerShell, and npm installers honor HTTP `Retry-After` on transient
+responses (including 429 and 503), in seconds or HTTP-date form. They make at most
+four attempts and wait no more than 30 seconds for each retry. If the server asks
+for longer, installation stops and shows when to retry; it never shortens the
+server's delay. A missing or malformed header uses the installer's short bounded
+backoff. Checksum validation and atomic installation still apply after a retry.
+
+See [RFC 9110, Retry-After](https://www.rfc-editor.org/rfc/rfc9110.html#name-retry-after)
+for the response header format. The fork downloads releases from
+[hirsaeki/t3code](https://github.com/hirsaeki/t3code/releases), installs the public
+`t3-fork` command, and uses `~/.t3-fork` by default. `T3CODE_HOME` remains an explicit
+location override; archive executables keep the internal `t3` filename.

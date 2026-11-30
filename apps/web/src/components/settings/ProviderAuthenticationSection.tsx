@@ -197,11 +197,20 @@ export function ProviderAuthenticationSection({
         )
       }
       status={
-        statusMessage ? (
-          <p role="status" className="[overflow-wrap:anywhere]">
-            {statusMessage}
+        <>
+          {statusMessage ? (
+            <p role="status" className="[overflow-wrap:anywhere]">
+              {statusMessage}
+            </p>
+          ) : null}
+          <p className="text-xs text-muted-foreground">
+            <T>
+              Switching accounts keeps thread history. Continuing a thread can send its existing
+              content to the new account. Use separate native homes and separate threads for work
+              and personal data.
+            </T>
           </p>
-        ) : undefined
+        </>
       }
       control={
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">

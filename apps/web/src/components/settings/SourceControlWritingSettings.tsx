@@ -159,6 +159,7 @@ export function SourceControlWritingSettingsSection() {
     (entry) =>
       entry.instanceId === defaultModelSelection.instanceId && entry.enabled && entry.isAvailable,
   );
+  const hasWriterChoices = writerEntries.some((entry) => entry.enabled && entry.isAvailable);
   const modelOptionsByInstance = getTextGenerationModelOptionsByInstance(
     settings,
     projectEffectiveTextGenerationProviders,
@@ -170,7 +171,7 @@ export function SourceControlWritingSettingsSection() {
     (entry) => entry.instanceId === activeSelection.instanceId,
   );
   const usesReviewGuideModel = settings.reviewGuideModelSelection !== null;
-  // Resolve against agents this project can use, so the fallback never lands on one it turned off.
+  // Only offer agents this project can use; retain an unavailable saved selection until changed.
   const projectAgentProviders = textGenerationProviders.filter((provider) =>
     instanceEntries.some(
       (entry) => entry.instanceId === provider.instanceId && entry.enabled && entry.isAvailable,
@@ -197,6 +198,7 @@ export function SourceControlWritingSettingsSection() {
     (entry) =>
       entry.instanceId === reviewGuideSelection.instanceId && entry.enabled && entry.isAvailable,
   );
+  const hasReviewGuideChoices = instanceEntries.some((entry) => entry.enabled && entry.isAvailable);
   const reviewGuideInstanceEntry = instanceEntries.find(
     (entry) => entry.instanceId === reviewGuideSelection.instanceId,
   );
@@ -349,7 +351,7 @@ export function SourceControlWritingSettingsSection() {
             settingKeys={["reviewGuideModelSelection"]}
             {...setting("review-guide-model")}
             description={gt(
-              "Must be a coding agent: it reads the pull request over many steps. Off uses the writer model, or Codex or Claude if that model is a text generator.",
+              "Must be a coding agent: it reads the pull request over many steps. Off uses the writer model. If that model is a text generator, choose a review guide model explicitly.",
             )}
             control={
               !hasServerTargets ? (
@@ -358,7 +360,8 @@ export function SourceControlWritingSettingsSection() {
                 </span>
               ) : (
                 <div className="flex flex-wrap items-center justify-end gap-2">
-                  {(usesReviewGuideModel || mixedReviewGuideModel) && canEnableReviewGuideModel ? (
+                  {(usesReviewGuideModel || mixedReviewGuideModel || !canEnableReviewGuideModel) &&
+                  hasReviewGuideChoices ? (
                     <ProviderModelPicker
                       environmentId={environmentId}
                       activeInstanceId={reviewGuideSelection.instanceId}
@@ -552,12 +555,13 @@ export function SourceControlWritingSettingsSection() {
               </span>
             ) : (
               <div className="flex flex-wrap items-center justify-end gap-2">
-                {usesDedicatedModel && !canEnableDedicatedModel ? (
+                {usesDedicatedModel && !hasWriterChoices ? (
                   <span className="text-sm text-muted-foreground">
                     <T>No text generation providers available.</T>
                   </span>
                 ) : null}
-                {usesDedicatedModel && canEnableDedicatedModel ? (
+                {(usesDedicatedModel || mixedWriterModel || !canEnableDedicatedModel) &&
+                hasWriterChoices ? (
                   <ProviderModelPicker
                     environmentId={environmentId}
                     activeInstanceId={activeSelection.instanceId}
@@ -600,9 +604,9 @@ export function SourceControlWritingSettingsSection() {
                   />
                 ) : null}
                 {usesDedicatedModel &&
-                canEnableDedicatedModel &&
                 !mixedWriterModel &&
-                writerInstanceEntry ? (
+                writerInstanceEntry?.enabled &&
+                writerInstanceEntry.isAvailable ? (
                   <TraitsPicker
                     provider={writerInstanceEntry.driverKind}
                     models={writerInstanceEntry.models}

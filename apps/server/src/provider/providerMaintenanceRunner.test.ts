@@ -1051,7 +1051,7 @@ describe("providerMaintenanceRunner", () => {
               listInstances: Effect.succeed([instance]),
               getInstance: (id) => Effect.succeed(id === CODEX_INSTANCE_ID ? instance : undefined),
             }),
-            ServerSettings.layerTest(),
+            ServerSettings.layerTest({ helperTextGenerationEnabled: true }),
             Layer.mock(TextGenerators.TextGenerators)({ runner: () => Effect.undefined }),
             Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
               resolveLink: () => Effect.die("unused"),

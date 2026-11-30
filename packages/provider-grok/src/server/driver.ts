@@ -20,7 +20,7 @@ import {
   enrichGrokSnapshot,
 } from "./status.ts";
 import { grokUsageReader } from "./usage.ts";
-import { readGrokAccount } from "./usageLimits.ts";
+import { readGrokUsageLimits } from "./usageLimits.ts";
 import { makeManagedServerProvider } from "@t3tools/provider-core/server/managedProvider";
 import {
   defaultProviderContinuationIdentity,
@@ -222,12 +222,8 @@ export const GrokDriver: ProviderDriver<GrokSettings, GrokDriverEnv, Path.Path> 
             Effect.flatMap((allowed) =>
               !allowed
                 ? Effect.succeed(snapshot)
-                : readGrokAccount(processEnv).pipe(
-                    Effect.map(({ email, usageLimits }) => ({
-                      ...snapshot,
-                      auth: email ? { ...snapshot.auth, email } : snapshot.auth,
-                      usageLimits,
-                    })),
+                : readGrokUsageLimits().pipe(
+                    Effect.map((usageLimits) => ({ ...snapshot, usageLimits })),
                   ),
             ),
           ),

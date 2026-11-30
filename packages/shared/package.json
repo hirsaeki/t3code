@@ -431,6 +431,10 @@
       "types": "./src/devProxy.ts",
       "import": "./src/devProxy.ts"
     },
+    "./usageSourceIdentity": {
+      "types": "./src/usageSourceIdentity.ts",
+      "import": "./src/usageSourceIdentity.ts"
+    },
     "./usageMerge": {
       "types": "./src/usageMerge.ts",
       "import": "./src/usageMerge.ts"

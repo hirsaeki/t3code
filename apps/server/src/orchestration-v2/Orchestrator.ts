@@ -4433,6 +4433,23 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     thread: OrchestrationV2AppThread,
     events: Ref.Ref<Array<OrchestrationV2DomainEvent>>,
   ) {
+    const instanceId = (command.modelSelection ?? thread.modelSelection).instanceId;
+    if (
+      command.createdBy !== "user" ||
+      command.guestApiBillingApprovedFor !== instanceId ||
+      command.dispatchMode.type === "steer_active" ||
+      command.dispatchMode.type === "restart_active" ||
+      !(yield* (
+        providerAdapters.canExecuteGuestRequest?.(instanceId) ?? Effect.succeed(false)
+      ).pipe(Effect.orElseSucceed(() => false)))
+    ) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause:
+          "Guest requests require explicit owner approval of API billing on the selected provider. Personal subscriptions, unknown authentication and steering are not supported.",
+      });
+    }
     const now = yield* DateTime.now;
     const decided = decideGuestMessageSend({ thread, guestMessageId, now });
     if (Result.isFailure(decided)) {
@@ -4452,7 +4469,10 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       occurredAt: now,
       payload: decided.success.thread,
     });
-    return decided.success;
+    return {
+      ...decided.success,
+      guest: { ...decided.success.guest, apiBillingProviderInstanceId: instanceId },
+    };
   });
 
   const dispatchThreadMutation = Effect.fn("orchestrationV2.dispatch.threadMutation")(function* (
@@ -7587,6 +7607,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       !hasTitleSetBeforeFirstMessage(projection.thread, command.titleSeed);
     if (
       !isNativeMaintenanceCommand(command) &&
+      command.context?.guest === undefined &&
       (seedsUntitledThread ||
         (command.createdBy === "user" &&
           // A draft opened by `/compact` is titled after it, so only a chosen title stays here.
@@ -11326,7 +11347,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             : command.feedbackStatus === "sent"
               ? "completed"
               : "cancelled",
-          title: "Feedback for the T3 team",
+          title: "Feedback report",
           startedAt: existing?.startedAt ?? now,
           completedAt: pending ? null : now,
           updatedAt: now,
@@ -12139,6 +12160,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         commandId: command.commandId,
         commandType: command.type,
         cause: `Queued run ${queuedRun.id} is missing message or execution state.`,
+      });
+    }
+    if (queuedMessage.context?.guest !== undefined) {
+      return yield* new OrchestratorDispatchError({
+        commandId: command.commandId,
+        commandType: command.type,
+        cause: "Guest requests must start as separate turns so API billing can be checked again.",
       });
     }
     if (

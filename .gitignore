@@ -51,3 +51,6 @@ node_modules/
 .pnpm-store/
 
 /packages/ssh/.ssh-launcher-test-*/
+
+# Reproducible fork icons are generated from scripts/lib/fork-brand-assets.ts.
+/assets/fork/

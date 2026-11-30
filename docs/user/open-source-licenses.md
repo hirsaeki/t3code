@@ -11,3 +11,10 @@ The page lists the version when available, license identifier, and the parts of 
 or use the item. This also covers optional device tools that T3 Code installs on demand instead of
 bundling. Select a row to read the complete notice text. Use the search field to find a package,
 version, license, or app component.
+
+## Packaged artifacts
+
+The fork ships the root MIT `LICENSE` and generates runtime notices from the installed artifact
+graph after staging. Native helpers include their own Cargo dependency notices. Generated ACP
+and Codex protocol licenses and notices are included in the app inventory. See
+[distribution coverage and exact-version reviews](../distribution.md#artifact-license-coverage).

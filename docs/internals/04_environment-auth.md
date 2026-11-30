@@ -48,6 +48,13 @@ model.
   RPC, WebSocket, or MCP route can accept one. Closing, replacing, or archiving the share revokes
   every token. Guest routes also require T3 Connect to still serve the link's hostname (never rely
   on the request `Host` header alone).
+- **Guest execution needs the owner's API billing approval.** The Send action names the provider
+  instance and authorizes charges for that guest request. The command gate requires a known API-key
+  auth mode; subscription and unknown modes fail closed. Queued turns and recovery/Resume check the
+  original approval against the actual instance and refresh auth before starting. Guest messages
+  cannot steer or restart a running turn, and do not trigger automatic title generation. The
+  approval is stored in guest attribution, so old queued messages without it cannot execute. It is
+  not a promise that third-party terms permit a particular deployment.
 - **MCP clients (`mcp-client`) are a separate audience.** Outside agents authenticate on `/mcp` via
   PKCE OAuth ([McpOAuth](../../apps/server/src/auth/McpOAuth.ts)), with stateless client
   registration so unauthenticated callers cannot grow server state. Users grant read-only access or

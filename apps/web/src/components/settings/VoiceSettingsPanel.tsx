@@ -1,3 +1,4 @@
+import { SpeechModelAttribution } from "./SpeechModelAttribution";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
 import {
@@ -287,6 +288,7 @@ function ModelCard(props: ModelCardProps) {
               {model.description}
             </p>
           ) : null}
+          <SpeechModelAttribution model={model} />
           {model.linkedFrom ? (
             <p className="mt-0.5 break-all text-2xs text-muted-foreground">
               <T>

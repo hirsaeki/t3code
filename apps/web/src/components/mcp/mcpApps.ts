@@ -1,19 +1,10 @@
-import chatgptLogo from "./logos/chatgpt.png";
-import claudeLogo from "./logos/claude.png";
-import geminiLogo from "./logos/gemini.png";
-import grokBotLogo from "./logos/grokbot.png";
-import hermesLogo from "./logos/hermes.png";
-import instinctLogo from "./logos/instinct.png";
-import museLogo from "./logos/muse.png";
-import openClawLogo from "./logos/openclaw.png";
-import pokeLogo from "./logos/poke.png";
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "~/i18n/messages";
 
-/** How the Connect step hands T3 Code's MCP URL to an app. Every `link` is https. */
+/** How the Connect step hands t3-fork's MCP URL to an app. Every `link` is https. */
 export type McpAppHandoff =
-  /** Opens the app's add form with T3 Code filled in. */
+  /** Opens the app's add form with t3-fork filled in. */
   | { readonly kind: "open"; readonly link: (mcpUrl: string) => string }
   /** Copies the URL, then opens the page it goes on. */
   | { readonly kind: "copy-url"; readonly link: string }
@@ -46,15 +37,16 @@ export interface McpApp {
 }
 
 const encoded = encodeURIComponent;
+const neutralLogo = `data:image/svg+xml,${encoded('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM7 8v8h10V8z" fill="#64748b" fill-rule="evenodd"/></svg>')}`;
 
 export const MCP_APPS: readonly McpApp[] = [
   {
     id: "poke",
     name: "Poke",
-    logo: pokeLogo,
+    logo: neutralLogo,
     handoff: {
       kind: "open",
-      link: (url) => `https://poke.com/integrations/new?name=T3%20Code&url=${encoded(url)}`,
+      link: (url) => `https://poke.com/integrations/new?name=t3-fork&url=${encoded(url)}`,
     },
     steps: [msg("Open poke.com/integrations/new."), msg("Paste the URL and add the integration.")],
     docs: "https://poke.com/docs/mcp-servers",
@@ -62,11 +54,11 @@ export const MCP_APPS: readonly McpApp[] = [
   {
     id: "claude",
     name: "Claude",
-    logo: claudeLogo,
+    logo: neutralLogo,
     handoff: {
       kind: "open",
       link: (url) =>
-        `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=T3%20Code&connectorUrl=${encoded(url)}`,
+        `https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=t3-fork&connectorUrl=${encoded(url)}`,
     },
     steps: [
       msg("In Claude, open Customize, then Connectors."),
@@ -78,7 +70,7 @@ export const MCP_APPS: readonly McpApp[] = [
   {
     id: "chatgpt",
     name: "ChatGPT",
-    logo: chatgptLogo,
+    logo: neutralLogo,
     handoff: { kind: "copy-url", link: "https://chatgpt.com/plugins" },
     steps: [
       msg("Open chatgpt.com/plugins on the web, then + and Add custom MCP server."),
@@ -90,7 +82,7 @@ export const MCP_APPS: readonly McpApp[] = [
   {
     id: "grok-bot",
     name: "Grok Bot",
-    logo: grokBotLogo,
+    logo: neutralLogo,
     // No web chat. The app link prefills the message only into an empty box, so it is copied too.
     handoff: {
       kind: "copy-message",
@@ -105,20 +97,20 @@ export const MCP_APPS: readonly McpApp[] = [
   {
     id: "gemini",
     name: "Gemini",
-    logo: geminiLogo,
+    logo: neutralLogo,
     handoff: { kind: "copy-url", link: "https://gemini.google.com/apps" },
     steps: [
       msg("In Gemini, open Settings, then Connected apps."),
       msg("Choose Custom apps, then Add, and paste the URL."),
     ],
     docs: "https://support.google.com/gemini/answer/17209137",
-    // Gemini's sign-in and its tool schema checks do not work with T3 Code yet.
+    // Gemini's sign-in and its tool schema checks do not work with t3-fork yet.
     hidden: true,
   },
   {
     id: "muse",
     name: "Muse",
-    logo: museLogo,
+    logo: neutralLogo,
     handoff: {
       kind: "copy-message",
       link: "https://muse.ai",
@@ -130,7 +122,7 @@ export const MCP_APPS: readonly McpApp[] = [
   {
     id: "instinct",
     name: "Instinct",
-    logo: instinctLogo,
+    logo: neutralLogo,
     handoff: {
       kind: "copy-message",
       link: "https://app.instinct.com",
@@ -141,7 +133,7 @@ export const MCP_APPS: readonly McpApp[] = [
   {
     id: "openclaw",
     name: "OpenClaw",
-    logo: openClawLogo,
+    logo: neutralLogo,
     handoff: {
       kind: "commands",
       commands: (url) => [
@@ -162,7 +154,7 @@ export const MCP_APPS: readonly McpApp[] = [
   {
     id: "hermes-agent",
     name: "Hermes Agent",
-    logo: hermesLogo,
+    logo: neutralLogo,
     handoff: {
       kind: "commands",
       commands: (url) => [

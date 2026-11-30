@@ -7,7 +7,11 @@ import * as NodeURL from "node:url";
 
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { generateThirdPartyLicenseManifest } from "./third-party-licenses.js";
+import {
+  generateCargoLicenseManifest,
+  generateThirdPartyLicenseManifest,
+  writeStagedThirdPartyLicenses,
+} from "./third-party-licenses.js";
 
 const tempDirectories: string[] = [];
 const REPOSITORY_ROOT = NodePath.resolve(
@@ -211,6 +215,68 @@ describe("third-party license generation", () => {
     });
 
     expect(manifest.entries.some((entry) => entry.name === "demo-dependency")).toBe(true);
+  });
+
+  it("records the installed package identity behind an npm alias", async () => {
+    const fixture = await createFixture();
+    await writeJson(NodePath.join(fixture.dependencyRoot, "package.json"), {
+      name: "actual-dependency",
+      version: "1.2.3",
+      license: "MIT",
+    });
+    const manifest = await generateThirdPartyLicenseManifest({
+      configFile: fixture.configFile,
+      packageManifests: [{ bundle: "web", path: fixture.appManifest }],
+    });
+    expect(manifest.entries.find((entry) => entry.name === "actual-dependency")).toMatchObject({
+      version: "1.2.3",
+      noticeText: "Demo MIT license text",
+    });
+  });
+
+  it("honors pnpm removal edges without hiding missing or installed packages", async () => {
+    const fixture = await createFixture();
+    const externalConfig = await createFixture();
+    const nestedManifest = NodePath.join(fixture.root, "apps", "web", "package.json");
+    await NodeFSP.mkdir(NodePath.dirname(nestedManifest), { recursive: true });
+    await NodeFSP.copyFile(fixture.appManifest, nestedManifest);
+    await writeJson(NodePath.join(fixture.dependencyRoot, "package.json"), {
+      name: "demo-dependency",
+      version: "1.2.3",
+      license: "MIT",
+      dependencies: { "removed-child": "1.0.0" },
+    });
+    const generate = () =>
+      generateThirdPartyLicenseManifest({
+        configFile: externalConfig.configFile,
+        packageManifests: [{ bundle: "web", path: nestedManifest }],
+      });
+    await expect(generate()).rejects.toThrow(/Missing production dependency removed-child/);
+    const workspaceFile = NodePath.join(fixture.root, "pnpm-workspace.yaml");
+    await NodeFSP.writeFile(workspaceFile, 'overrides:\n  "other-parent>removed-child": "-"\n');
+    await expect(generate()).rejects.toThrow(/Missing production dependency removed-child/);
+    await NodeFSP.writeFile(workspaceFile, 'overrides:\n  "demo-dependency>removed-child": "-"\n');
+    expect((await generate()).entries.some((entry) => entry.name === "demo-dependency")).toBe(true);
+
+    // Staged installs use their own workspace, even when the notice config is outside the stage.
+    await writeStagedThirdPartyLicenses({
+      configFile: externalConfig.configFile,
+      stageDirectory: fixture.root,
+      bundle: "cli",
+    });
+
+    const childRoot = NodePath.join(fixture.root, "node_modules", "removed-child");
+    await writeJson(NodePath.join(childRoot, "package.json"), {
+      name: "removed-child",
+      version: "1.0.0",
+      license: "MIT",
+    });
+    await NodeFSP.writeFile(NodePath.join(childRoot, "LICENSE"), "Installed child license text\n");
+    expect(
+      (await generate()).entries.find((entry) => entry.name === "removed-child"),
+    ).toMatchObject({
+      noticeText: "Installed child license text",
+    });
   });
 
   it("leaves type-only packages out of the notices but still walks their dependencies", async () => {
@@ -496,5 +562,191 @@ describe("third-party license generation", () => {
       bundles: ["device-tools"],
       noticeText: "Tool license\n\n---\n\nVendor notice",
     });
+  });
+});
+
+describe("distribution license coverage", () => {
+  it.each(["apache-2.0", "MIT OR apache-2.0"])(
+    "accepts SPDX identifier case while preserving the declared %s expression",
+    async (license) => {
+      const fixture = await createFixture();
+      await writeJson(NodePath.join(fixture.dependencyRoot, "package.json"), {
+        name: "demo-dependency",
+        version: "1.2.3",
+        license,
+      });
+      const manifest = await generateThirdPartyLicenseManifest({
+        configFile: fixture.configFile,
+        packageManifests: [{ bundle: "cli", path: fixture.appManifest }],
+      });
+      expect(manifest.entries[0]).toMatchObject({
+        license,
+        noticeText: "Demo MIT license text",
+      });
+    },
+  );
+
+  it.each(["MIT or Apache-2.0", "MIT OR LicenseRef-Unknown", "MIT/X11", "MIT OR Apache2"])(
+    "still requires a package review for %s",
+    async (license) => {
+      const fixture = await createFixture();
+      await writeJson(NodePath.join(fixture.dependencyRoot, "package.json"), {
+        name: "demo-dependency",
+        version: "1.2.3",
+        license,
+      });
+      await expect(
+        generateThirdPartyLicenseManifest({
+          configFile: fixture.configFile,
+          packageManifests: [{ bundle: "cli", path: fixture.appManifest }],
+        }),
+      ).rejects.toThrow(/exact-version redistributionReview/);
+    },
+  );
+
+  it.each(["SEE LICENSE IN LICENSE", "(MIT OR GPL-3.0-or-later)"])(
+    "requires an exact-version review for %s and retains the original notice",
+    async (license) => {
+      const fixture = await createFixture();
+      const dependencyManifest = NodePath.join(fixture.dependencyRoot, "package.json");
+      const dependency = {
+        name: "demo-dependency",
+        version: "1.2.3",
+        license,
+      };
+      await writeJson(dependencyManifest, dependency);
+      const generate = () =>
+        generateThirdPartyLicenseManifest({
+          configFile: fixture.configFile,
+          packageManifests: [{ bundle: "cli", path: fixture.appManifest }],
+        });
+      await expect(generate()).rejects.toThrow(/exact-version redistributionReview/);
+      const selectedLicense = license === "(MIT OR GPL-3.0-or-later)" ? "MIT" : license;
+      await writeJson(fixture.configFile, {
+        packageOverrides: [
+          {
+            name: "demo-dependency",
+            version: "1.2.3",
+            license: selectedLicense,
+            redistributionReview: {
+              sourceUrl: "https://example.com/integrations",
+              rationale: "This version is permitted in an unmodified integrated product.",
+            },
+          },
+        ],
+      });
+      expect((await generate()).entries[0]).toMatchObject({
+        license: selectedLicense,
+        noticeText: "Demo MIT license text",
+      });
+      await writeJson(dependencyManifest, { ...dependency, version: "1.2.4" });
+      await expect(generate()).rejects.toThrow(/demo-dependency@1.2.4.*exact-version/);
+    },
+  );
+
+  it.each(["web", "cli"])(
+    "ships the original HEIC notice and source/recombination information in the %s inventory",
+    async (bundle) => {
+      const fixture = await createFixture();
+      const heicRoot = NodePath.join(fixture.root, "node_modules", "heic-to");
+      await NodeFSP.rename(fixture.dependencyRoot, heicRoot);
+      await writeJson(fixture.appManifest, {
+        name: "fixture-app",
+        dependencies: { "heic-to": "1.5.2" },
+      });
+      await writeJson(NodePath.join(heicRoot, "package.json"), {
+        name: "heic-to",
+        version: "1.5.2",
+        license: "LGPL-3.0",
+      });
+      await NodeFSP.writeFile(
+        NodePath.join(heicRoot, "LICENSE"),
+        "Original HEIC package license text\n",
+        "utf8",
+      );
+      await writeStagedThirdPartyLicenses({
+        configFile: NodePath.join(REPOSITORY_ROOT, "third-party-licenses.config.json"),
+        stageDirectory: fixture.root,
+        bundle,
+      });
+      const shipped = JSON.parse(
+        await NodeFSP.readFile(NodePath.join(fixture.root, "third-party-licenses.json"), "utf8"),
+      ) as { entries: Array<{ name: string; license: string; noticeText: string }> };
+      expect(shipped.entries.find((entry) => entry.name === "heic-to")).toMatchObject({
+        license: "LGPL-3.0-or-later",
+        noticeText: "Original HEIC package license text",
+      });
+      const supplemental = shipped.entries.find(
+        (entry) => entry.name === "HEIC decoder source and recombination information",
+      )?.noticeText;
+      expect(supplemental).toContain("GNU GENERAL PUBLIC LICENSE");
+      expect(supplemental).toContain("GNU LESSER GENERAL PUBLIC LICENSE");
+      expect(supplemental).toContain("https://github.com/hoppergee/heic-to/tree/v1.5.2");
+      expect(supplemental).toContain("Recombine the application with a modified decoder");
+    },
+  );
+
+  it("records the actually staged version and rejects missing required runtime dependencies", async () => {
+    const fixture = await createFixture();
+    await writeJson(NodePath.join(fixture.dependencyRoot, "package.json"), {
+      name: "demo-dependency",
+      version: "1.2.4",
+      license: "MIT",
+    });
+    await writeStagedThirdPartyLicenses({
+      configFile: fixture.configFile,
+      stageDirectory: fixture.root,
+      bundle: "cli",
+    });
+    const shipped = JSON.parse(
+      await NodeFSP.readFile(NodePath.join(fixture.root, "third-party-licenses.json"), "utf8"),
+    );
+    expect(shipped.entries).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          name: "demo-dependency",
+          version: "1.2.4",
+          noticeText: "Demo MIT license text",
+        }),
+      ]),
+    );
+    await NodeFSP.rm(fixture.dependencyRoot, { force: true, recursive: true });
+    await expect(
+      writeStagedThirdPartyLicenses({
+        configFile: fixture.configFile,
+        stageDirectory: fixture.root,
+        bundle: "cli",
+      }),
+    ).rejects.toThrow(/demo-dependency/);
+  });
+
+  it("collects Cargo source notices and refuses native packages without notices", async () => {
+    const fixture = await createFixture();
+    const input = {
+      configFile: fixture.configFile,
+      bundle: "resource-monitor",
+      metadata: {
+        packages: [
+          {
+            name: "native-dependency",
+            version: "0.39.3",
+            license: "MIT",
+            source: "registry+https://github.com/rust-lang/crates.io-index",
+            manifest_path: NodePath.join(fixture.dependencyRoot, "Cargo.toml"),
+          },
+        ],
+      },
+    };
+    expect((await generateCargoLicenseManifest(input)).entries).toEqual([
+      expect.objectContaining({
+        name: "native-dependency",
+        version: "0.39.3",
+        noticeText: "Demo MIT license text",
+      }),
+    ]);
+    await NodeFSP.rm(NodePath.join(fixture.dependencyRoot, "LICENSE"));
+    await expect(generateCargoLicenseManifest(input)).rejects.toThrow(
+      /does not include a license or notice/,
+    );
   });
 });

@@ -37,12 +37,12 @@ it("reproduces the bundled registry byte for byte without upstream requests", as
       supportsTranslation: source.capabilities.translate,
     });
   }
-  const parakeet = catalog.models[0]!;
+  const whisper = catalog.models.find((entry) => entry.id === "whisper-medium")!;
   const withoutFrenchOrSpeed = generateSpeechCatalog(
     {
       ...catalog.data,
-      models: [{ ...parakeet, languages: ["en", "fr"] }],
-      results: { [parakeet.id]: { accuracy: { en: { error: 3.99 } }, performance: {} } },
+      models: [{ ...whisper, languages: ["en", "fr"] }],
+      results: { [whisper.id]: { accuracy: { en: { error: 3.99 } }, performance: {} } },
     },
     "0.2.3",
     "0.4.1",
@@ -51,13 +51,13 @@ it("reproduces the bundled registry byte for byte without upstream requests", as
     accuracy: { en: { grade: "A-", errorPercent: 3.99 } },
     secondsPer30s: { cpu: null, accelerated: null },
   });
-  expect(generate().models[0]?.benchmark.secondsPer30s.accelerated).toBeCloseTo(1.19, 2);
+  expect(generate().models.some((entry) => entry.id.includes("parakeet-unified-en"))).toBe(false);
   for (const performance of [{ cpu: 2 }, { accelerated: 10 }, { cpu: 2, accelerated: 10 }]) {
     const result = generateSpeechCatalog(
       {
         ...catalog.data,
-        models: [parakeet],
-        results: { [parakeet.id]: { accuracy: { en: { error: 3.99 } }, performance } },
+        models: [whisper],
+        results: { [whisper.id]: { accuracy: { en: { error: 3.99 } }, performance } },
       },
       "0.2.3",
       "0.4.1",
@@ -83,7 +83,10 @@ it("preserves Handy's accelerated balanced pick after filtering T3's offered can
       languages.join(","),
     ).toBe(expected?.model.repository);
   }
-  const excluded = { ...catalog.models[0]!, license: "cc-by-nc-4.0" };
+  const excluded = {
+    ...catalog.models.find((entry) => entry.id === "whisper-medium")!,
+    license: "cc-by-nc-4.0",
+  };
   const allowed = { ...catalog.models[1]!, languages: ["en"] };
   const filtered = generate([excluded, allowed]).models;
   expect([...recommendSpeechModels(filtered, ["en"], "accelerated").keys()]).toEqual([
@@ -92,8 +95,9 @@ it("preserves Handy's accelerated balanced pick after filtering T3's offered can
 });
 
 it("filters restricted licenses, unsupported roles, engines, architectures and files", () => {
-  const model = catalog.models[0]!;
+  const model = catalog.models.find((entry) => entry.id === "whisper-medium")!;
   for (const override of [
+    { id: "parakeet-unified-en-0.6b" },
     { role: "langid" as const },
     { role: "vad" as const },
     { role: "diarize" as const },
@@ -133,7 +137,7 @@ it("filters restricted licenses, unsupported roles, engines, architectures and f
 });
 
 it("rejects missing defaults, unpinned or corrupt metadata, collisions, and unreviewed engine/schema changes", () => {
-  const model = catalog.models[0]!;
+  const model = catalog.models.find((entry) => entry.id === "whisper-medium")!;
   const file = model.files[model.quant]!;
   for (const override of [
     { files: {} },

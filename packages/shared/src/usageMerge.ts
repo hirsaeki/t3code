@@ -8,6 +8,7 @@ import {
   type UsageSummary,
   type UsageTokenTotals,
 } from "@t3tools/contracts";
+import { opaqueUsageFingerprint } from "./usageSourceIdentity.ts";
 
 export interface EnvironmentUsage {
   readonly environmentId: EnvironmentId;
@@ -109,7 +110,8 @@ export interface MergedUsage {
 }
 
 // volumeId distinguishes machines sharing a hostname and home path.
-function fingerprintKey(fingerprint: UsageSourceFingerprint): string {
+function fingerprintKey(input: UsageSourceFingerprint): string {
+  const fingerprint = opaqueUsageFingerprint(input);
   return [
     fingerprint.hostId,
     fingerprint.provider,

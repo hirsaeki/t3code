@@ -46,6 +46,11 @@ export interface ProviderAdapterRegistryV2Shape {
     instanceId: ProviderInstanceId,
   ) => Effect.Effect<ProviderAdapter.ProviderAdapterV2["Service"], ProviderAdapterRegistryV2Error>;
   readonly list: () => Effect.Effect<ReadonlyArray<ProviderInstanceId>>;
+  /** Cached for command decisions; fresh immediately before executing a guest request. */
+  readonly canExecuteGuestRequest?: (
+    instanceId: ProviderInstanceId,
+    options?: { readonly fresh?: boolean },
+  ) => Effect.Effect<boolean, ProviderAdapterRegistryV2Error>;
   readonly getMetadata?: (instanceId: ProviderInstanceId) => Effect.Effect<
     {
       readonly driver: ProviderAdapter.ProviderAdapterV2["Service"]["driver"];
@@ -155,6 +160,28 @@ export const layerFromProviderInstanceRegistry: Layer.Layer<
           Effect.map((available) => available.map((instance) => instance.instanceId)),
         );
       }),
+      canExecuteGuestRequest: Effect.fn("ProviderAdapterRegistry.canExecuteGuestRequest")(
+        function* (instanceId, options) {
+          const instance = yield* instances.getInstance(instanceId);
+          if (!instance?.enabled) return false;
+          if (
+            instance.auth?.isChangingCredentials &&
+            (yield* instance.auth.isChangingCredentials)
+          ) {
+            return false;
+          }
+          const snapshot = yield* options?.fresh
+            ? instance.snapshot.refresh
+            : instance.snapshot.getSnapshot;
+          return (
+            snapshot.enabled &&
+            snapshot.status !== "error" &&
+            snapshot.auth.status === "authenticated" &&
+            snapshot.auth.subscriptionSharing !== true &&
+            /^api[-_]?key$/i.test(snapshot.auth.type ?? "")
+          );
+        },
+      ),
       getMetadata: Effect.fn("ProviderAdapterRegistry.getMetadata")(function* (instanceId) {
         const instance = yield* instances.getInstance(instanceId);
         if (instance === undefined) {

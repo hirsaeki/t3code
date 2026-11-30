@@ -9,14 +9,8 @@ export const piClient = defineProviderClient({
   acpRegistryAgentIds: ["pi-acp"],
   settingsSchema: PiSettings,
   icon: {
-    viewBox: "165.29 165.29 469.43 469.43",
-    fill: { light: "#0F0F0F", dark: "#F5F5F5" },
-    paths: [
-      {
-        d: "M165.29 165.29H517.36V400H400V517.36H282.65V634.72H165.29ZM282.65 282.65V400H400V282.65Z",
-        fillRule: "evenodd",
-      },
-      { d: "M517.36 400H634.72V634.72H517.36Z" },
-    ],
+    viewBox: "0 0 24 24",
+    fill: { light: "#171717", dark: "#e5e5e5" },
+    paths: [{ d: "M4 5h16v14H4zM7 8v8h10V8z", fillRule: "evenodd" }],
   },
 });

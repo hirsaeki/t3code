@@ -5,6 +5,8 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeModule from "node:module";
 
+import { fromYaml } from "@t3tools/shared/schemaYaml";
+import * as Schema from "effect/Schema";
 import type { Plugin } from "vite-plus";
 
 const THIRD_PARTY_LICENSES_FILE_NAME = "third-party-licenses.json";
@@ -84,6 +86,7 @@ interface PackageNoticeOverrideConfigEntry {
   readonly repositoryUrl?: string;
   readonly sourceUrl?: string;
   readonly version?: string;
+  readonly redistributionReview?: { readonly sourceUrl: string; readonly rationale: string };
 }
 
 interface ThirdPartyLicensesConfig {
@@ -279,7 +282,21 @@ function decodePackageOverrides(value: unknown): ReadonlyArray<PackageNoticeOver
       );
     }
     const sourceUrl = readOptionalString(entry, "sourceUrl", context);
+    let redistributionReview: PackageNoticeOverrideConfigEntry["redistributionReview"];
+    if (entry.redistributionReview !== undefined) {
+      if (!name || !version || !isRecord(entry.redistributionReview)) {
+        throw new Error(`${context} redistribution review requires an exact name and version.`);
+      }
+      redistributionReview = {
+        sourceUrl: readRequiredString(entry.redistributionReview, "sourceUrl", context),
+        rationale: readRequiredString(entry.redistributionReview, "rationale", context),
+      };
+      if (!/^https:\/\//.test(redistributionReview.sourceUrl)) {
+        throw new Error(`${context} redistribution review requires an HTTPS source.`);
+      }
+    }
     return {
+      ...(redistributionReview !== undefined ? { redistributionReview } : {}),
       ...(name !== undefined ? { name } : {}),
       ...(repositoryUrl !== undefined ? { repositoryUrl } : {}),
       ...(version !== undefined ? { version } : {}),
@@ -492,7 +509,8 @@ async function resolveDependencyPackage(
     const packageRoot = NodePath.join(current, "node_modules", dependencyName);
     try {
       const packageJson = await readPackageJson(NodePath.join(packageRoot, "package.json"));
-      if (packageJson.name === dependencyName) {
+      // An installed npm alias keeps its target package's name at the requested dependency path.
+      if (typeof packageJson.name === "string") {
         return { packageJson, packageRoot: await NodeFSP.realpath(packageRoot) };
       }
     } catch (error) {
@@ -512,6 +530,37 @@ function dependencyNames(packageJson: PackageJson): ReadonlyArray<string> {
       ...Object.keys(packageJson.optionalDependencies ?? {}),
     ]),
   ].sort((left, right) => left.localeCompare(right));
+}
+
+const decodeWorkspaceOverrides = Schema.decodeUnknownSync(
+  fromYaml(
+    Schema.Struct({
+      overrides: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+    }),
+  ),
+);
+
+async function readRemovedDependencyEdges(packageJsonPath: string): Promise<ReadonlySet<string>> {
+  let directory = NodePath.dirname(packageJsonPath);
+  while (true) {
+    try {
+      const source = await NodeFSP.readFile(
+        NodePath.join(directory, "pnpm-workspace.yaml"),
+        "utf8",
+      );
+      const { overrides = {} } = decodeWorkspaceOverrides(source);
+      return new Set(
+        Object.entries(overrides)
+          .filter(([, value]) => value === "-")
+          .map(([selector]) => selector),
+      );
+    } catch (error) {
+      if (!isRecord(error) || error.code !== "ENOENT") throw error;
+    }
+    const parent = NodePath.dirname(directory);
+    if (parent === directory) return new Set();
+    directory = parent;
+  }
 }
 
 interface ExportTarget {
@@ -587,11 +636,25 @@ async function collectProductionDependencyPackages(
   };
   const visited = new Set<string>();
 
-  const visitManifest = async (packageJsonPath: string, bundle: string): Promise<void> => {
+  const visitManifest = async (
+    packageJsonPath: string,
+    bundle: string,
+    removedDependencyEdges: ReadonlySet<string>,
+  ): Promise<void> => {
     const packageJson = await readPackageJson(packageJsonPath);
     for (const dependencyName of dependencyNames(packageJson)) {
       const resolved = await resolveDependencyPackage(dependencyName, packageJsonPath);
-      if (!resolved) continue;
+      if (!resolved) {
+        const explicitlyRemoved =
+          typeof packageJson.name === "string" &&
+          removedDependencyEdges.has(`${packageJson.name}>${dependencyName}`);
+        if (dependencyName in (packageJson.dependencies ?? {}) && !explicitlyRemoved) {
+          throw new Error(
+            `Missing production dependency ${dependencyName} from ${packageJsonPath}.`,
+          );
+        }
+        continue;
+      }
       const visitKey = `${bundle}:${resolved.packageRoot}`;
       if (visited.has(visitKey)) continue;
       visited.add(visitKey);
@@ -617,12 +680,17 @@ async function collectProductionDependencyPackages(
         }
       }
 
-      await visitManifest(dependencyPackageJsonPath, bundle);
+      await visitManifest(dependencyPackageJsonPath, bundle, removedDependencyEdges);
     }
   };
 
   for (const manifest of packageManifests) {
-    await visitManifest(asPath(manifest.path), manifest.bundle);
+    const packageJsonPath = asPath(manifest.path);
+    await visitManifest(
+      packageJsonPath,
+      manifest.bundle,
+      await readRemovedDependencyEdges(packageJsonPath),
+    );
   }
   return collection;
 }
@@ -832,6 +900,41 @@ function findPackageOverride(
   );
 }
 
+const REVIEWED_STANDARD_LICENSES = new Set(
+  [
+    "0BSD",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "BSD-4-Clause",
+    "BlueOak-1.0.0",
+    "CC0-1.0",
+    "CC-BY-4.0",
+    "ISC",
+    "MIT",
+    "MIT-0",
+    "MPL-2.0",
+    "OFL-1.1",
+    "Python-2.0",
+    "Unlicense",
+    "Unicode-3.0",
+    "Zlib",
+  ].map((license) => license.toLowerCase()),
+);
+
+function hasStandardLicenseExpression(license: string): boolean {
+  const tokens = license.replace(/[()]/g, " ").trim().split(/\s+/);
+  return (
+    tokens.length > 0 &&
+    tokens.every((token, index) =>
+      index % 2 === 0
+        ? REVIEWED_STANDARD_LICENSES.has(token.toLowerCase())
+        : token === "AND" || token === "OR",
+    ) &&
+    tokens.length % 2 === 1
+  );
+}
+
 async function packageEntry(
   collected: CollectedPackage,
   config: ThirdPartyLicensesConfig,
@@ -855,6 +958,12 @@ async function packageEntry(
   if (!license || /^(?:unlicensed|proprietary)$/i.test(license)) {
     throw new Error(
       `${name}@${version} does not declare a distributable license. Add a package override in the third-party license config if the package publishes its notice elsewhere.`,
+    );
+  }
+
+  if (!hasStandardLicenseExpression(license) && !override?.redistributionReview) {
+    throw new Error(
+      `${name}@${version} declares ${license}; an exact-version redistributionReview is required. A notice file alone does not establish permission.`,
     );
   }
 
@@ -992,8 +1101,9 @@ export async function generateThirdPartyLicenseManifest(input: {
       : [],
   );
   if (failures.length > 0) {
+    // Config loaders may show only the first line, so keep the actionable details on it.
     throw new Error(
-      `Third-party license generation found ${String(failures.length)} invalid package notice${failures.length === 1 ? "" : "s"}:\n${failures.map((failure) => `- ${failure}`).join("\n")}`,
+      `Third-party license generation found ${String(failures.length)} invalid package notice${failures.length === 1 ? "" : "s"}: ${failures.join("; ")}`,
     );
   }
   const packageEntries = packageEntryResults.flatMap((result) =>
@@ -1008,6 +1118,63 @@ export async function generateThirdPartyLicenseManifest(input: {
     schemaVersion: 1,
     entries,
   };
+}
+
+/** Rebuild notices from the installed artifact tree, before pruning manifests or packing ASAR. */
+export async function writeStagedThirdPartyLicenses(input: {
+  readonly stageDirectory: string;
+  readonly configFile: string;
+  readonly bundle: string;
+}): Promise<void> {
+  const manifest = await generateThirdPartyLicenseManifest({
+    configFile: input.configFile,
+    packageManifests: [
+      { bundle: input.bundle, path: NodePath.join(input.stageDirectory, "package.json") },
+    ],
+  });
+  await NodeFSP.writeFile(
+    NodePath.join(input.stageDirectory, THIRD_PARTY_LICENSES_FILE_NAME),
+    serializeManifest(manifest),
+  );
+}
+
+/** Cargo metadata is emitted with --locked after the native build; package roots supply the actual notices. */
+export async function generateCargoLicenseManifest(input: {
+  readonly metadata: unknown;
+  readonly configFile: string;
+  readonly bundle: string;
+}): Promise<ThirdPartyLicenseManifest> {
+  if (!isRecord(input.metadata) || !Array.isArray(input.metadata.packages)) {
+    throw new Error("Cargo license generation requires cargo metadata --format-version 1.");
+  }
+  const { config, directory } = await readConfig(input.configFile);
+  const entries: ThirdPartyLicenseEntry[] = [];
+  for (const pkg of input.metadata.packages) {
+    if (!isRecord(pkg)) throw new Error("Invalid Cargo package metadata.");
+    if (pkg.source === null) continue;
+    const manifestPath = readRequiredString(pkg, "manifest_path", "Cargo package");
+    const entry = await packageEntry(
+      {
+        bundles: new Set([input.bundle]),
+        packageRoot: NodePath.dirname(manifestPath),
+        packageJson: {
+          name: readRequiredString(pkg, "name", "Cargo package"),
+          version: readRequiredString(pkg, "version", "Cargo package"),
+          license: pkg.license,
+          repository: pkg.repository,
+        },
+      },
+      config,
+      directory,
+      new Map(),
+      new Map(),
+    );
+    entries.push(entry);
+  }
+  if (entries.length === 0)
+    throw new Error("Cargo license generation found no dependency notices.");
+  assertUniqueEntries(entries);
+  return { schemaVersion: 1, entries: entries.sort(entrySort) };
 }
 
 function moduleIdsFromBundle(bundle: unknown): ReadonlyArray<string> {

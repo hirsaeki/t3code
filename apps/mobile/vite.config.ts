@@ -2,6 +2,9 @@ import * as NodeModule from "node:module";
 import * as NodeURL from "node:url";
 import { defineConfig, normalizePath } from "vite-plus";
 import "vite-plus/test/config";
+import { ensureForkBrandAssets } from "../../scripts/lib/fork-brand-assets.ts";
+
+ensureForkBrandAssets();
 
 const reactTests = [
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",

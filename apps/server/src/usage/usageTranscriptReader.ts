@@ -48,8 +48,9 @@ const READ_CHUNK_BYTES = 256 * 1024;
 const NEWLINE = 0x0a;
 const STAT_CONCURRENCY = 32;
 const WALK_CONCURRENCY = 16;
+const MAX_TRANSCRIPT_BYTES = 512 * 1024 * 1024;
 // Measured about 3x faster than the promise API's stat across 20,000 transcripts.
-const statFile = NodeUtil.promisify(NodeFS.stat);
+const statFile = NodeUtil.promisify(NodeFS.lstat);
 const CARRIAGE_RETURN = 0x0d;
 
 function selectUsageFields(fields: SelectedFields) {
@@ -84,6 +85,12 @@ export async function listTranscriptFiles(
   readonly failedPaths: number;
 }> {
   const fileName = options?.fileName;
+  let resolvedRoot: string;
+  try {
+    resolvedRoot = await NodeFSP.realpath(root);
+  } catch {
+    return { files: [], walked: [], failedPaths: 1 };
+  }
   let failedPaths = 0;
   let reading = 0;
   const waiting: Array<() => void> = [];
@@ -93,6 +100,13 @@ export async function listTranscriptFiles(
     else await new Promise<void>((resume) => waiting.push(resume));
     let entries;
     try {
+      const info = await NodeFSP.lstat(dir);
+      if (
+        (!info.isDirectory() && dir !== root) ||
+        !withinRoot(resolvedRoot, await NodeFSP.realpath(dir))
+      ) {
+        return [];
+      }
       entries = await NodeFSP.readdir(dir, { withFileTypes: true });
     } catch {
       failedPaths += 1;
@@ -107,6 +121,7 @@ export async function listTranscriptFiles(
       entries.map((entry) => {
         const child = NodePath.join(dir, entry.name);
         if (entry.isDirectory()) return walk(child);
+        if (!entry.isFile()) return [];
         return (
           fileName !== undefined
             ? entry.name === fileName
@@ -126,7 +141,8 @@ export async function listTranscriptFiles(
     for (const [index, path] of queue) {
       try {
         const stats = await statFile(path);
-        if (stats.mtimeMs >= sinceMs) {
+        if (stats.isFile() && stats.size > MAX_TRANSCRIPT_BYTES) failedPaths += 1;
+        if (stats.isFile() && stats.size <= MAX_TRANSCRIPT_BYTES && stats.mtimeMs >= sinceMs) {
           found[index] = { path, size: stats.size, mtimeMs: stats.mtimeMs };
         }
       } catch (error) {
@@ -140,6 +156,13 @@ export async function listTranscriptFiles(
     Array.from({ length: Math.min(STAT_CONCURRENCY, candidates.length) }, statQueued),
   );
   return { files: found.filter((file) => file !== undefined), walked: candidates, failedPaths };
+}
+
+function withinRoot(root: string, target: string): boolean {
+  const relative = NodePath.relative(root, target);
+  return (
+    relative !== ".." && !relative.startsWith(`..${NodePath.sep}`) && !NodePath.isAbsolute(relative)
+  );
 }
 
 export async function readDirectoryVolumeId(path: string): Promise<string> {
@@ -306,18 +329,25 @@ async function* readChunks(
   handle: NodeFSP.FileHandle,
   start: number,
   compressed: boolean,
+  size: number,
 ): AsyncGenerator<Buffer> {
+  if (start >= size) return;
   if (compressed) {
     // Compressed snapshots cache a full parse; decoded byte offsets cannot
     // resume the compressed input.
     yield* handle
-      .createReadStream({ start, autoClose: true, highWaterMark: READ_CHUNK_BYTES })
+      .createReadStream({ start, end: size - 1, autoClose: true, highWaterMark: READ_CHUNK_BYTES })
       .compose(NodeZlib.createZstdDecompress());
     return;
   }
   const buffer = Buffer.allocUnsafe(READ_CHUNK_BYTES);
-  for (let position = start; ;) {
-    const { bytesRead } = await handle.read(buffer, 0, buffer.length, position);
+  for (let position = start; position < size;) {
+    const { bytesRead } = await handle.read(
+      buffer,
+      0,
+      Math.min(buffer.length, size - position),
+      position,
+    );
     if (bytesRead === 0) return;
     position += bytesRead;
     yield buffer.subarray(0, bytesRead);
@@ -335,18 +365,33 @@ export async function readTranscriptRecords<State>(
   filePath: string,
   format: TranscriptUsageFormat<State>,
   resumeFrom?: TranscriptParsePosition,
-  options?: { readonly streamingThresholdBytes?: number },
+  options?: { readonly streamingThresholdBytes?: number; readonly root?: string },
 ): Promise<TranscriptParseResult | null> {
   const streamingThresholdBytes = options?.streamingThresholdBytes ?? STREAMING_THRESHOLD_BYTES;
   const compressed = filePath.endsWith(".jsonl.zst");
   let handle: NodeFSP.FileHandle;
   try {
-    handle = await NodeFSP.open(filePath, "r");
+    const info = await NodeFSP.lstat(filePath);
+    if (!info.isFile() || info.size > MAX_TRANSCRIPT_BYTES) return null;
+    if (
+      options?.root !== undefined &&
+      !withinRoot(await NodeFSP.realpath(options.root), await NodeFSP.realpath(filePath))
+    ) {
+      return null;
+    }
+    handle = await NodeFSP.open(
+      filePath,
+      NodeFS.constants.O_RDONLY |
+        (NodeFS.constants.O_NOFOLLOW ?? 0) |
+        (NodeFS.constants.O_NONBLOCK ?? 0),
+    );
   } catch {
     return null;
   }
 
   try {
+    const info = await handle.stat();
+    if (!info.isFile() || info.size > MAX_TRANSCRIPT_BYTES) return null;
     const codec = format.state;
     const decodeState = codec === undefined ? undefined : Schema.decodeUnknownOption(codec.schema);
     const encodeState = codec === undefined ? undefined : Schema.encodeSync(codec.schema);
@@ -426,7 +471,9 @@ export async function readTranscriptRecords<State>(
       streaming = undefined;
       decoder = undefined;
     };
-    for await (const chunk of readChunks(handle, start, compressed)) {
+    for await (const chunk of readChunks(handle, start, compressed, info.size)) {
+      // Bound decoded data too: a small compressed file can expand far beyond its on-disk size.
+      if (scanOffset + chunk.length > MAX_TRANSCRIPT_BYTES) return null;
       let lineStart = 0;
       while (lineStart < chunk.length) {
         const newlineIndex = chunk.indexOf(NEWLINE, lineStart);

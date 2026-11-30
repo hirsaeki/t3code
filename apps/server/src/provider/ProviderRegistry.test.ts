@@ -1788,7 +1788,9 @@ it.layer(
                 yield* registry.refreshInstance(instance.instanceId);
                 assert.deepStrictEqual(
                   (yield* readProviderStatusCache(filePath))?.models,
-                  restarted ? retainedModels : refreshedProvider.models,
+                  (restarted ? retainedModels : refreshedProvider.models).filter(
+                    (model) => !model.isCustom,
+                  ),
                 );
 
                 yield* Ref.set(nextProvider, failedProvider);
@@ -1796,7 +1798,7 @@ it.layer(
                 assert.deepStrictEqual(afterFailure[0]?.models, retainedModels);
                 assert.deepStrictEqual(
                   (yield* readProviderStatusCache(filePath))?.models,
-                  retainedModels,
+                  retainedModels.filter((model) => !model.isCustom),
                 );
               }).pipe(
                 Effect.provide(
@@ -2104,21 +2106,25 @@ it.layer(
                   auth,
                   version,
                 });
-                // Boot reads the probe state from the cache, not the pending snapshot, and never persists the pending one.
-                assert.deepStrictEqual(
-                  probeFields((yield* registry.getProviders)[0]!),
-                  probeFields(cachedProvider),
-                );
-                assert.deepStrictEqual(
-                  probeFields((yield* readProviderStatusCache(filePath))!),
-                  probeFields(cachedProvider),
-                );
+                // Cached installation details do not attest to current authentication.
+                assert.deepStrictEqual(probeFields((yield* registry.getProviders)[0]!), {
+                  ...probeFields(cachedProvider),
+                  status: "warning",
+                  auth: { status: "unknown" },
+                });
+                assert.deepStrictEqual(probeFields((yield* readProviderStatusCache(filePath))!), {
+                  ...probeFields(cachedProvider),
+                  status: "warning",
+                  auth: { status: "unknown" },
+                });
               }
 
               yield* registry.refreshInstance(instance.instanceId);
               assert.deepStrictEqual(
                 (yield* readProviderStatusCache(filePath))?.models,
-                restarted ? retainedModels : refreshedProvider.models,
+                (restarted ? retainedModels : refreshedProvider.models).filter(
+                  (model) => !model.isCustom,
+                ),
               );
 
               yield* Ref.set(nextProvider, failedProvider);
@@ -2126,7 +2132,7 @@ it.layer(
               assert.deepStrictEqual(afterFailure[0]?.models, retainedModels);
               assert.deepStrictEqual(
                 (yield* readProviderStatusCache(filePath))?.models,
-                retainedModels,
+                retainedModels.filter((model) => !model.isCustom),
               );
             }).pipe(
               Effect.provide(
@@ -2202,10 +2208,7 @@ it.layer(
             yield* Effect.gen(function* () {
               const registry = yield* ProviderRegistry.ProviderRegistry;
               assert.strictEqual((yield* registry.getProviders)[0]?.status, failedProvider.status);
-              assert.strictEqual(
-                (yield* readProviderStatusCache(filePath))?.status,
-                failedProvider.status,
-              );
+              assert.strictEqual((yield* readProviderStatusCache(filePath))?.status, "warning");
             }).pipe(
               Effect.provide(
                 ProviderRegistry.layer.pipe(
@@ -3792,7 +3795,11 @@ it.layer(
           ).toEqual([expect.objectContaining(enriched)]);
           expect(returned).toEqual([expect.objectContaining(enriched)]);
           expect(yield* readProviderStatusCache(filePath)).toEqual(
-            expect.objectContaining(enriched),
+            expect.objectContaining({
+              status: "warning",
+              auth: { status: "unknown" },
+              checkedAt: enrichedProvider.checkedAt,
+            }),
           );
         }).pipe(Effect.provide(runtimeServices));
       }),
@@ -3905,14 +3912,19 @@ it.layer(
           yield* Fiber.join(persisted);
           const cachedProvider = yield* readProviderStatusCache(filePath);
 
-          assert.deepStrictEqual(
-            cachedProvider,
-            withBundledCompatibility({
-              ...refreshedProvider,
-              models: [...initialProvider.models],
-              modelsRetained: true,
-            }),
-          );
+          assert.deepStrictEqual(cachedProvider, {
+            instanceId: refreshedProvider.instanceId,
+            driver: refreshedProvider.driver,
+            enabled: true,
+            installed: refreshedProvider.installed,
+            version: refreshedProvider.version,
+            checkedAt: refreshedProvider.checkedAt,
+            status: "warning",
+            auth: { status: "unknown" },
+            models: [...initialProvider.models],
+            slashCommands: [],
+            skills: [],
+          });
         }).pipe(Effect.provide(runtimeServices));
       }),
     );

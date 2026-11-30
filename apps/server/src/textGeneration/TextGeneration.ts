@@ -3,13 +3,12 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import type { ModelSelection, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
 import {
-  isProviderAvailable,
+  ProviderDriverKind,
   isProviderTextGenerationCapable,
-  resolveProjectProviderInstanceEnabled,
+  resolveTextGenerationSelectionEnabled,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
-import { fallbackTextGenerationModelSelection } from "@t3tools/shared/serverSettings";
 import * as ServerSettings from "../serverSettings.ts";
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import { TextGenerationError } from "@t3tools/contracts";
@@ -21,6 +20,8 @@ import * as SourceControlProviderRegistry from "../sourceControl/SourceControlPr
 import * as ThreadTitleLinks from "./ThreadTitleLinks.ts";
 import * as TextGenerators from "./TextGenerators.ts";
 import * as TextGenerationOperations from "@t3tools/provider-core/server/textGenerationOperations";
+import { sanitizeThreadTitle } from "@t3tools/provider-core/server/textGenerationUtils";
+import { disallowedDriverReason } from "../policy/managedProviders.ts";
 
 export type {
   BranchNameGenerationInput,
@@ -67,9 +68,6 @@ const resolveInstance = (
     ),
   );
 
-// Review guides investigate the checkout read-only; the other drivers reject that request.
-const INVESTIGATING_DRIVERS = new Set(["codex", "claudeAgent"]);
-
 /** @public */
 export const make = Effect.gen(function* () {
   const registry = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
@@ -86,9 +84,36 @@ export const make = Effect.gen(function* () {
       modelSelection: ModelSelection,
     ) => Effect.Effect<A, TextGenerationError>,
   ) {
+    const settings = yield* serverSettings.getSettings.pipe(
+      Effect.mapError(
+        (cause) =>
+          new TextGenerationError({ operation, detail: "Could not read helper settings.", cause }),
+      ),
+    );
+    if (!settings.helperTextGenerationEnabled) {
+      return yield* new TextGenerationError({
+        operation,
+        detail:
+          "AI text helpers are off. Enable them in Settings → Threads after choosing their provider and reviewing usage charges.",
+      });
+    }
+    const blockedReason = disallowedDriverReason(
+      serverSettings.managedPolicy,
+      settings.providerInstances[selection.instanceId]?.driver ??
+        ProviderDriverKind.make(selection.instanceId),
+    );
+    if (blockedReason !== undefined) {
+      return yield* new TextGenerationError({ operation, detail: blockedReason });
+    }
+    if (!resolveTextGenerationSelectionEnabled(settings, projectId ?? null, selection.instanceId)) {
+      return yield* new TextGenerationError({
+        operation,
+        detail:
+          "The selected helper provider is disabled for this project. Choose an enabled provider explicitly in Settings.",
+      });
+    }
     const textGenerator = yield* textGenerators.runner(selection.instanceId);
-    // A review guide reaches a text generator only through a fallback; it needs an agent instead.
-    const textGeneratorId = selection.instanceId;
+    // Review guides need an agent that can inspect the checkout.
     const textGeneratorCannotRun =
       textGenerator !== undefined && operation === "generateReviewGuide";
     if (textGenerator !== undefined && !textGeneratorCannotRun) {
@@ -123,56 +148,10 @@ export const make = Effect.gen(function* () {
           (selected.status === "error" &&
             (!selected.installed || selected.auth.status === "unauthenticated"))));
     if (unusable) {
-      const settings = yield* serverSettings.getSettings.pipe(
-        Effect.mapError(
-          (cause) =>
-            new TextGenerationError({
-              operation,
-              detail: "Could not read fallback model settings.",
-              cause,
-            }),
-        ),
-      );
-      const rejected = selection;
-      const fallbackWhere = (sameInstance: boolean) =>
-        fallbackTextGenerationModelSelection(
-          settings.providerInstances,
-          (instanceId, driver, model) => {
-            const provider = snapshots.find((candidate) => candidate.instanceId === instanceId);
-            return (
-              (sameInstance
-                ? instanceId === rejected.instanceId && model !== rejected.model
-                : instanceId !== rejected.instanceId) &&
-              provider?.enabled === true &&
-              resolveProjectProviderInstanceEnabled(settings, projectId ?? null, instanceId) &&
-              provider.installed &&
-              provider.auth.status !== "unauthenticated" &&
-              provider.status !== "error" &&
-              isProviderAvailable(provider) &&
-              isProviderTextGenerationCapable(provider) &&
-              provider.models.find((candidate) => candidate.slug === model)
-                ?.supportsTextGeneration !== false &&
-              (operation !== "generateReviewGuide" || INVESTIGATING_DRIVERS.has(driver)) &&
-              !exhaustedUsageWindow(provider, now, model)
-            );
-          },
-          { defaultModelSelection: settings.defaultModelSelection },
-        );
-      // Another instance first; the rejected instance's other models only when none qualifies.
-      selection = fallbackWhere(false) ?? fallbackWhere(true) ?? selection;
-    }
-    if (textGeneratorCannotRun && selection.instanceId === textGeneratorId) {
       return yield* new TextGenerationError({
         operation,
         detail:
-          "Review guides need a coding agent that can read the checkout. None is ready. Pick Codex or Claude as the review guide model in Settings → Source control & issues.",
-      });
-    }
-    if (selectedDisabled && selection.instanceId === selected.instanceId) {
-      return yield* new TextGenerationError({
-        operation,
-        detail:
-          "No text generation provider is available. Enable a provider that can generate text in Settings → Providers.",
+          "The selected helper provider cannot run this request. Choose a suitable provider explicitly in Settings; helper requests never switch accounts automatically.",
       });
     }
     return yield* installationGate.execute(
@@ -226,8 +205,30 @@ export const make = Effect.gen(function* () {
           service.generateTranscriptionPostProcessing({ ...input, modelSelection }),
       );
     }),
-    generateThreadTitle: Effect.fn("TextGeneration.generateThreadTitle")(function (input) {
-      return generate(
+    generateThreadTitle: Effect.fn("TextGeneration.generateThreadTitle")(function* (input) {
+      const settings = yield* serverSettings.getSettings.pipe(
+        Effect.mapError(
+          (cause) =>
+            new TextGenerationError({
+              operation: "generateThreadTitle",
+              detail: "Could not read helper settings.",
+              cause,
+            }),
+        ),
+      );
+      if (!settings.helperTextGenerationEnabled) {
+        const firstLine = input.message
+          .split(/\r?\n/u)
+          .find(
+            (line) =>
+              line.trim() &&
+              !/^(?:USER|ASSISTANT):$|^\[Earlier content truncated\]$/u.test(line.trim()),
+          );
+        return {
+          title: sanitizeThreadTitle(firstLine ?? input.attachments?.[0]?.name ?? "New thread"),
+        };
+      }
+      return yield* generate(
         "generateThreadTitle",
         input.modelSelection,
         input.projectId,

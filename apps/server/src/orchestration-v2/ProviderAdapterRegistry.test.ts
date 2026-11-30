@@ -240,3 +240,82 @@ it.effect("interrupts admitted session startup when a shared peer signs out", ()
     assert.isTrue(Exit.isFailure(yield* Fiber.await(startup)));
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
 );
+
+it.effect.each([
+  { status: "authenticated", type: "apiKey", allowed: true },
+  { status: "authenticated", type: "api_key", allowed: true },
+  { status: "authenticated", type: "api-key", allowed: true },
+  { status: "authenticated", type: "chatgpt", allowed: false },
+  { status: "authenticated", type: "browser", allowed: false },
+  { status: "authenticated", type: undefined, allowed: false },
+  { status: "unknown", type: "apiKey", allowed: false },
+  { status: "unauthenticated", type: "apiKey", allowed: false },
+  { status: "authenticated", type: "apiKey", subscriptionSharing: true, allowed: false },
+] as const)("requires known API authentication for guest requests (%j)", (testCase) =>
+  Effect.gen(function* () {
+    const snapshot = {
+      enabled: true,
+      status: "ready",
+      auth: testCase,
+    };
+    const instance = {
+      ...instances[0],
+      snapshot: {
+        getSnapshot: Effect.succeed(snapshot),
+        refresh: Effect.succeed(snapshot),
+      } as unknown as ProviderInstance["snapshot"],
+    };
+    const registry = yield* Effect.service(ProviderAdapterRegistry.ProviderAdapterRegistryV2).pipe(
+      Effect.provide(
+        layerRegistry.pipe(
+          Layer.provide(
+            Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
+              getInstance: () => Effect.succeed(instance),
+            }),
+          ),
+        ),
+      ),
+    );
+    assert.equal(yield* registry.canExecuteGuestRequest!(personalId), testCase.allowed);
+  }),
+);
+
+it.effect("rechecks guest API auth after a queued request and refuses changing credentials", () =>
+  Effect.gen(function* () {
+    let changing = false;
+    let refreshes = 0;
+    const snapshot = {
+      enabled: true,
+      status: "ready",
+      auth: { status: "authenticated", type: "apiKey" },
+    };
+    const instance = {
+      ...instances[0],
+      auth: { isChangingCredentials: Effect.sync(() => changing) } as ProviderAuthController,
+      snapshot: {
+        getSnapshot: Effect.succeed(snapshot),
+        refresh: Effect.sync(() => {
+          refreshes += 1;
+          return { ...snapshot, auth: { status: "authenticated", type: "chatgpt" } };
+        }),
+      } as unknown as ProviderInstance["snapshot"],
+    };
+    const registry = yield* Effect.service(ProviderAdapterRegistry.ProviderAdapterRegistryV2).pipe(
+      Effect.provide(
+        layerRegistry.pipe(
+          Layer.provide(
+            Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
+              getInstance: () => Effect.succeed(instance),
+            }),
+          ),
+        ),
+      ),
+    );
+    assert.isTrue(yield* registry.canExecuteGuestRequest!(personalId));
+    assert.equal(refreshes, 0);
+    assert.isFalse(yield* registry.canExecuteGuestRequest!(personalId, { fresh: true }));
+    assert.equal(refreshes, 1);
+    changing = true;
+    assert.isFalse(yield* registry.canExecuteGuestRequest!(personalId));
+  }),
+);

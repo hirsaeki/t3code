@@ -51,6 +51,68 @@ function parseLogLine(line: string) {
 }
 
 it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
+  it.effect.each([false, true])(
+    "redacts secrets from event files and diagnostic exports (details=%s)",
+    (includeDetails) => {
+      const exported: Array<unknown> = [];
+      const logger = Logger.make<unknown, void>(({ message }) => {
+        exported.push(message);
+      });
+      return Effect.gen(function* () {
+        const tempDir = NodeFS.mkdtempSync(
+          NodePath.join(NodeOS.tmpdir(), "t3-provider-redaction-"),
+        );
+        const basePath = NodePath.join(tempDir, "events.log");
+        try {
+          const store = yield* makeEventNdjsonLogStore(basePath, { includeDetails });
+          yield* store.logger("native").write(
+            {
+              type: "request.failed",
+              elapsedMs: 42,
+              payload: {
+                status: "failed",
+                password: "PASSWORD_CANARY",
+                headers: { authorization: "Bearer BEARER_CANARY" },
+                accessToken: "TOKEN_CANARY",
+                message: "PROMPT_CANARY",
+                callback: "https://example.test/?token=URL_CANARY",
+                trace: "sk-private-canary12345",
+              },
+            },
+            ThreadId.make("redaction"),
+          );
+          yield* store
+            .logger("canonical")
+            .write(
+              { type: "item.completed", content: "RESPONSE_CANARY", unexpected: 1n },
+              ThreadId.make("redaction"),
+            );
+          yield* store.close();
+          const contents = NodeFS.readFileSync(ownedLogPath(basePath, "redaction"), "utf8");
+          const all = contents + JSON.stringify(exported);
+          for (const canary of [
+            "PASSWORD_CANARY",
+            "BEARER_CANARY",
+            "TOKEN_CANARY",
+            "PROMPT_CANARY",
+            "URL_CANARY",
+            "sk-private-canary12345",
+            "RESPONSE_CANARY",
+          ]) {
+            assert.notInclude(all, canary);
+          }
+          const record = decodeUnknownJson(parseLogLine(contents.trim().split("\n")[0]!).payload);
+          assert.propertyVal(record, "type", "request.failed");
+          assert.nestedPropertyVal(record, "payload.status", "failed");
+          if (includeDetails) assert.propertyVal(record, "elapsedMs", 42);
+          else assert.notProperty(record, "elapsedMs");
+        } finally {
+          NodeFS.rmSync(tempDir, { recursive: true, force: true });
+        }
+      }).pipe(Effect.provide(Logger.layer([logger], { mergeWithExisting: false })));
+    },
+  );
+
   it.effect("summarizes circular events without exposing their contents in diagnostics", () => {
     const messages: Array<unknown> = [];
     const logCapture = Logger.make<unknown, void>(({ message }) => {
@@ -111,9 +173,9 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
           assert.equal(Number.isNaN(Date.parse(lines[0]?.observedAt ?? "")), false);
           assert.equal(Number.isNaN(Date.parse(lines[1]?.observedAt ?? "")), false);
           assert.equal(lines[0]?.stream, "ORCH");
-          assert.equal(lines[0]?.payload, '{"id":"evt-no-thread"}');
+          assert.equal(lines[0]?.payload, '{"truncated":true,"id":"evt-no-thread"}');
           assert.equal(lines[1]?.stream, "ORCH");
-          assert.equal(lines[1]?.payload, '{"id":"evt-invalid-thread"}');
+          assert.equal(lines[1]?.payload, '{"truncated":true,"id":"evt-invalid-thread"}');
         } finally {
           NodeFS.rmSync(tempDir, { recursive: true, force: true });
         }
@@ -145,7 +207,7 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
                 .map((line) => parseLogLine(line).payload),
             )
             .toSorted(),
-          [['{"id":"first"}'], ['{"id":"second"}']],
+          [['{"truncated":true,"id":"first"}'], ['{"truncated":true,"id":"second"}']],
         );
       } finally {
         NodeFS.rmSync(tempDir, { recursive: true, force: true });
@@ -177,10 +239,10 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
         assert.deepEqual(
           lines.map(({ stream, payload }) => ({ stream, payload })),
           [
-            { stream: "NTIVE", payload: '{"id":"before-close"}' },
+            { stream: "NTIVE", payload: '{"truncated":true,"id":"before-close"}' },
             {
               stream: "CANON",
-              payload: '{"type":"item.completed","id":"after-close"}',
+              payload: '{"truncated":true,"type":"item.completed","id":"after-close"}',
             },
           ],
         );
@@ -210,7 +272,10 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
         yield* store.close();
 
         assert.equal(NodeFS.existsSync(threadPath), true);
-        assert.include(NodeFS.readFileSync(threadPath, "utf8"), '{"id":"accepted"}');
+        assert.include(
+          NodeFS.readFileSync(threadPath, "utf8"),
+          '{"truncated":true,"id":"accepted"}',
+        );
       } finally {
         NodeFS.rmSync(tempDir, { recursive: true, force: true });
       }
@@ -307,7 +372,15 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
           .trim()
           .split("\n")
           .map((line) => decodeUnknownJson(parseLogLine(line).payload));
-        assert.deepEqual(records, retained);
+        assert.equal(records.length, retained.length);
+        for (const [index, record] of records.entries()) {
+          assert.nestedPropertyVal(
+            record,
+            "event.payload.update.type",
+            Reflect.get(retained[index]?.event.payload.update ?? {}, "type"),
+          );
+        }
+        assert.notInclude(JSON.stringify(records), '"command":"ls"');
       } finally {
         NodeFS.rmSync(tempDir, { recursive: true, force: true });
       }
@@ -345,11 +418,7 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
         assert.equal(records.length, 2);
         assert.nestedPropertyVal(records[0], "params.threadId", "native-thread");
         assert.nestedPropertyVal(records[0], "params.turnId", "native-turn");
-        assert.nestedPropertyVal(
-          records[0],
-          "params.error.message",
-          "The provider is unavailable.",
-        );
+        assert.notNestedProperty(records[0], "params.error.message");
         assert.nestedPropertyVal(records[0], "params.error.code", "overloaded");
         assert.propertyVal(records[1], "id", "escaped");
       } finally {
@@ -416,8 +485,8 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
 
         assert.equal(lines.length, 2);
         assert.deepEqual(lines.map((line) => line.payload).toSorted(), [
-          '{"id":"evt-concurrent-1"}',
-          '{"id":"evt-concurrent-2"}',
+          '{"truncated":true,"id":"evt-concurrent-1"}',
+          '{"truncated":true,"id":"evt-concurrent-2"}',
         ]);
       } finally {
         NodeFS.rmSync(tempDir, { recursive: true, force: true });
@@ -507,7 +576,7 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
             .trim()
             .split("\n")
             .map((line) => parseLogLine(line).payload),
-          ['{"id":"finished-again"}'],
+          ['{"truncated":true,"id":"finished-again"}'],
         );
       } finally {
         NodeFS.rmSync(tempDir, { recursive: true, force: true });
@@ -601,7 +670,7 @@ it.layer(NodeServices.layer)("EventNdjsonLogger", (it) => {
           yield* Fiber.join(close);
           assert.include(
             NodeFS.readFileSync(ownedLogPath(basePath, "held"), "utf8"),
-            '{"id":"first"}',
+            '{"truncated":true,"id":"first"}',
           );
         } finally {
           NodeFS.rmSync(tempDir, { recursive: true, force: true });

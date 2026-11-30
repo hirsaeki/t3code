@@ -23,6 +23,7 @@ import { SymbolView } from "../../components/ui/AppSymbol";
 import * as Dialog from "../../components/ui/Dialog";
 import { m } from "../../i18n/messages";
 import { useEnvironmentScope } from "../../state/session";
+import { serverEnvironment } from "../../state/server";
 import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { GUEST_PENDING_BUBBLE_CLASS_NAME, GuestMessageName } from "./guestMessageStyle";
@@ -134,6 +135,13 @@ export function ThreadGuestPendingMessage(props: {
 }) {
   const { threadRef, guestName, message } = props;
   const gt = useGT();
+  const thread = useAtomValue(environmentThreadDetails.threadAtom(threadRef))?.projection.thread;
+  const instanceId = thread?.modelSelection.instanceId;
+  const providers = useAtomValue(serverEnvironment.providersValueAtom(threadRef.environmentId));
+  const provider = providers?.find((candidate) => candidate.instanceId === instanceId);
+  const providerLabel = `${provider?.displayName ?? instanceId ?? ""}${
+    provider?.auth.endpoint ? ` (${provider.auth.endpoint})` : ""
+  }`;
   const canOperate = useEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope);
   const resolveGuestMessage = useAtomCommand(
     threadEnvironment.resolveGuestMessage,
@@ -151,6 +159,9 @@ export function ThreadGuestPendingMessage(props: {
         threadId: threadRef.threadId,
         guestMessageId: message.id,
         decision,
+        ...(decision === "send" && instanceId !== undefined
+          ? { apiBillingApprovedFor: instanceId }
+          : {}),
         creationSource: "mobile",
       },
     });
@@ -175,21 +186,31 @@ export function ThreadGuestPendingMessage(props: {
         {props.renderAttachments(message.attachments ?? [])}
       </View>
       {canOperate ? (
-        <View className="mt-1.5 flex-row gap-2">
-          <Button
-            label={gt("Dismiss")}
-            tone="secondary"
-            accessibilityLabel={gt("Dismiss message from {guestName}", { guestName })}
-            disabled={busy}
-            onPress={() => void resolve("dismiss")}
-          />
-          <Button
-            label={gt("Send", { $context: "verb, button" })}
-            tone="primary"
-            accessibilityLabel={gt("Send message from {guestName}", { guestName })}
-            disabled={busy}
-            onPress={() => void resolve("send")}
-          />
+        <View className="mt-1.5 items-end gap-2" style={{ maxWidth: props.bubbleMaxWidth }}>
+          <Text className="text-xs text-foreground-muted">
+            {gt(
+              "Sending to {provider} authorizes API charges for this guest request. Personal subscriptions and unknown authentication cannot be used.",
+              { provider: providerLabel },
+            )}
+          </Text>
+          <View className="flex-row gap-2">
+            <Button
+              label={gt("Dismiss")}
+              tone="secondary"
+              accessibilityLabel={gt("Dismiss message from {guestName}", { guestName })}
+              disabled={busy}
+              onPress={() => void resolve("dismiss")}
+            />
+            <Button
+              label={gt("Send with API billing")}
+              tone="primary"
+              accessibilityLabel={gt("Send message from {guestName} with API billing", {
+                guestName,
+              })}
+              disabled={busy || instanceId === undefined}
+              onPress={() => void resolve("send")}
+            />
+          </View>
         </View>
       ) : null}
     </View>

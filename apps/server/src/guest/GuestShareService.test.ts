@@ -66,16 +66,26 @@ const adapter = {
   planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
   openSession: () => Effect.die("No provider process needed for guest shares"),
 } as ProviderAdapter.ProviderAdapterV2["Service"];
+const layerApiProvider = Layer.effect(
+  ProviderAdapterRegistry.ProviderAdapterRegistryV2,
+  Effect.gen(function* () {
+    const registry = yield* ProviderAdapterRegistry.ProviderAdapterRegistryV2;
+    return {
+      ...registry,
+      canExecuteGuestRequest: (selected: ProviderInstanceId) =>
+        Effect.succeed(selected === instanceId),
+    };
+  }),
+).pipe(Layer.provide(ProviderAdapterRegistry.layerFromAdapters([adapter])));
 const layerDatabase = SqlitePersistence.layerMemory;
 const layerOrchestration = Layer.mergeAll(
   layerDatabase,
   ProjectionStore.layer.pipe(Layer.provide(layerDatabase)),
   EffectOutbox.layer.pipe(Layer.provide(layerDatabase)),
-  ProviderReplayHarness.layerWithRegistry(
-    { name: "guest-share-service" },
-    ProviderAdapterRegistry.layerFromAdapters([adapter]),
-    { databaseLayer: layerDatabase, runEffectWorker: false },
-  ),
+  ProviderReplayHarness.layerWithRegistry({ name: "guest-share-service" }, layerApiProvider, {
+    databaseLayer: layerDatabase,
+    runEffectWorker: false,
+  }),
 );
 
 // The Connect hostname the fake tunnel reports. Tests set it to null to simulate an unlink.
@@ -1023,6 +1033,7 @@ it.effect("sends a guest's files as the guest's message and keeps them the guest
       threadId,
       messageId: MessageId.make("message:guest-files"),
       guestMessageId: message!.id,
+      guestApiBillingApprovedFor: instanceId,
       text: "",
       attachments: [copied],
       dispatchMode: { type: "defer_start" },
@@ -1042,6 +1053,7 @@ it.effect("sends a guest's files as the guest's message and keeps them the guest
       name: "Sam",
       text: "See this",
       shareId,
+      apiBillingProviderInstanceId: instanceId,
     });
     // The guest loads the thread's copy from their own row.
     const fromRow = yield* guestShares.attachment(session, copied.id);

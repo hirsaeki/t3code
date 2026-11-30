@@ -3,6 +3,7 @@ import {
   DEFAULT_SERVER_SETTINGS,
   ProviderDriverKind,
   ProviderInstanceId,
+  type ManagedPolicySummary,
   type ServerProvider,
 } from "@t3tools/contracts";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
@@ -26,6 +27,8 @@ const driver = ProviderDriverKind.make("codex");
 
 const makeFixture = Effect.fn("TextGeneration.test.makeFixture")(function* (
   state: "quota" | "disabled",
+  helpersEnabled = true,
+  managedPolicy?: ManagedPolicySummary,
 ) {
   const calls: string[] = [];
   const orchestrationAdapter = yield* ProviderAdapter.ProviderAdapterV2.pipe(
@@ -88,9 +91,19 @@ const makeFixture = Effect.fn("TextGeneration.test.makeFixture")(function* (
           getInstance: (id) => Effect.succeed(instances.find((entry) => entry.instanceId === id)),
         }),
         Layer.mock(ServerSettings.ServerSettingsService)({
+          managedPolicy,
           getSettings: Effect.succeed({
             ...DEFAULT_SERVER_SETTINGS,
+            helperTextGenerationEnabled: helpersEnabled,
             defaultModelSelection: { instanceId: alternateId, model: "fixture-model" },
+            textGenerators: {
+              [apiId]: {
+                kind: "openaiCompatible",
+                enabled: true,
+                baseUrl: "https://api.example.test",
+                apiKey: "",
+              },
+            },
             providerInstances: {
               [selectedId]: { driver, enabled: state !== "disabled", config: {} },
               [alternateId]: { driver, enabled: true, config: {} },
@@ -134,14 +147,106 @@ it.effect("an exhausted subscription does not invoke another signed-in account",
   }),
 );
 
-it.effect("keeps fallback for an explicitly disabled provider with an old quota report", () =>
+it.effect("does not reroute a disabled helper to another signed-in account", () =>
   Effect.gen(function* () {
     const { service, calls } = yield* makeFixture("disabled");
-    yield* service.generateBranchName({
+    const error = yield* service
+      .generateBranchName({
+        cwd: process.cwd(),
+        message: "Name a branch",
+        modelSelection: { instanceId: selectedId, model: "fixture-model" },
+      })
+      .pipe(Effect.flip);
+    assert.include(error.detail, "disabled");
+    assert.deepEqual(calls, []);
+  }),
+);
+
+it.effect("a provider policy stops helpers before a stale ready provider or API can run", () =>
+  Effect.gen(function* () {
+    const { service, calls } = yield* makeFixture("quota", true, {
+      organization: "Example Corp",
+      lockedSettings: [],
+      limits: { providers: { allowedDrivers: [ProviderDriverKind.make("claudeAgent")] } },
+    });
+    for (const instanceId of [selectedId, alternateId, apiId]) {
+      const error = yield* service
+        .generateBranchName({
+          cwd: process.cwd(),
+          message: "Private branch context",
+          modelSelection: { instanceId, model: "fixture-model" },
+        })
+        .pipe(Effect.flip);
+      assert.include(error.detail, "Example Corp's policy does not allow");
+    }
+    assert.deepEqual(calls, []);
+    const allowed = yield* makeFixture("quota", true, {
+      organization: "Example Corp",
+      lockedSettings: [],
+      limits: { providers: { allowedDrivers: [driver] } },
+    });
+    const result = yield* allowed.service.generateBranchName({
       cwd: process.cwd(),
       message: "Name a branch",
-      modelSelection: { instanceId: selectedId, model: "fixture-model" },
+      modelSelection: { instanceId: alternateId, model: "fixture-model" },
     });
-    assert.deepEqual(calls, [alternateId]);
+    assert.equal(result.branch, alternateId);
+    assert.deepEqual(allowed.calls, [alternateId]);
+  }),
+);
+
+it.effect("disabled helpers use a local title and make no model calls for any operation", () =>
+  Effect.gen(function* () {
+    assert.equal(DEFAULT_SERVER_SETTINGS.helperTextGenerationEnabled, false);
+    const { service, calls } = yield* makeFixture("quota", false);
+    const common = {
+      cwd: process.cwd(),
+      modelSelection: { instanceId: alternateId, model: "fixture-model" },
+    };
+    assert.deepEqual(
+      yield* service.generateThreadTitle({
+        ...common,
+        message: "USER:\nKeep this local\nPrivate code follows",
+      }),
+      { title: "Keep this local" },
+    );
+    const errors = yield* Effect.all([
+      service.generateBranchName({ ...common, message: "private prompt" }).pipe(Effect.flip),
+      service
+        .generateCommitMessage({
+          ...common,
+          branch: "main",
+          stagedSummary: "private",
+          stagedPatch: "private diff",
+        })
+        .pipe(Effect.flip),
+      service
+        .generatePrContent({
+          ...common,
+          baseBranch: "main",
+          headBranch: "feature",
+          commitSummary: "private",
+          diffSummary: "private",
+          diffPatch: "private",
+        })
+        .pipe(Effect.flip),
+      service
+        .generateReviewGuide({
+          ...common,
+          projectCwd: process.cwd(),
+          number: 1,
+          title: "private",
+          description: "private",
+          baseBranch: "main",
+          baseCommit: "fixture",
+          settledReview: "private",
+        })
+        .pipe(Effect.flip),
+      service
+        .generateTranscriptionPostProcessing({ ...common, prompt: "private speech" })
+        .pipe(Effect.flip),
+    ]);
+    for (const error of errors) assert.include(error.detail, "off");
+    assert.deepEqual(calls, []);
   }),
 );

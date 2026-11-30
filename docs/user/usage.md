@@ -15,8 +15,7 @@ These permissions are independent: local transcript scans do not authorize accou
 and account requests do not authorize scanning other local histories.
 
 **External usage history** reads the selected instance's configured native history. **Account-wide
-usage** allows supported account quota requests and Cursor account history, which can include work
-from other machines. Provider health and sign-in checks remain separate. Configure these permissions
+usage** allows supported account quota requests, which can include work from other machines. Provider health and sign-in checks remain separate. Configure these permissions
 through web or desktop for each environment; mobile uses the same server policy.
 
 Turn either permission off to disable collection and clear its derived usage cache on that
@@ -34,7 +33,7 @@ separate selection.
 
 ## Understand your usage
 
-**Usage** combines Codex, Claude Code, Grok Build, OpenCode, Antigravity, Pi, Muse Code, and Cursor history
+**Usage** combines Codex, Claude Code, Grok Build, OpenCode, Antigravity, Pi, and Muse Code history
 from the sources and environments you select. It shows token use, cache savings, model breakdowns, and estimated API-equivalent
 cost, split by token type and by speed. These estimates are not your subscription bill.
 **Premium** is what Fast and Ultrafast requests cost above standard rates. Cost that cannot be
@@ -61,10 +60,12 @@ databases, including T3-managed profiles, after the corresponding instance is se
 comma-separated paths select multiple directories. Antigravity backup and IDE roots are excluded
 from default discovery. Include one only by explicitly setting its path on a selected instance.
 
-With **Account-wide usage** enabled, Cursor reads account usage from Cursor's API for the account you signed in with in T3 or set as
-`CURSOR_API_KEY`. This includes headless T3 sessions and desktop usage across machines; the same
-account counts once across connected environments. T3 does not estimate missing tokens from
-conversation text.
+Cursor account history and Cursor/Grok subscription quotas are unavailable in T3 because their
+billing interfaces do not have a supported public integration. Use the [Cursor dashboard](https://cursor.com/dashboard)
+or your [Grok account](https://grok.com/) for account totals. T3 does not reuse native tokens for
+private billing endpoints. Old derived Cursor account caches are removed on startup. Native
+session usage remains available where the agent reports it; missing tokens are not estimated
+from conversation text.
 
 Usage includes only enabled instances with the corresponding usage permission. Custom homes follow
 the account's home setting or its `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, or `GROK_HOME` environment
@@ -81,7 +82,16 @@ sharing a history directory count once.
 
 The server saves its first hostname in `<T3 home>/usage-host-id`, so a recreated container keeps
 its usage identity when T3 home is persisted. Set `T3CODE_HOST_ID` to choose the identity
-explicitly.
+explicitly. Usage responses expose stable opaque IDs instead of the raw hostname, local path,
+and volume identity. Clients can still recognize a shared source and count it once. Existing
+legacy servers may return raw identities until upgraded. Provider status caches retain model
+capabilities and installation metadata; account identity, authentication state, quotas, local
+runtime paths, skills, and messages are refreshed from the live provider after a restart.
+
+Transcript scans skip symlinks and nonregular files, check that files stay within the selected
+root, and stop at the size seen when the read starts. Files and decompressed contents larger than
+512 MiB are skipped; an unreadable source reports incomplete usage. Stale temporary usage-cache
+writes are removed using the usage writer's own prefix; unrelated temporary files are preserved.
 
 When your app and server support different providers, usage totals may cover only the providers
 your app understands. Update the app to include newly supported providers.
@@ -90,8 +100,7 @@ On web and desktop, use the environment dropdown to select costs, tokens, and li
 environment starts selected when available; otherwise choose an environment first. Other
 environments are queried only after you select them. On mobile, choose environments from the filter
 menu before usage is loaded. The dropdown shows which selected environments are still scanning;
-results appear as each one responds, and figures still updating are dimmed. Cursor shows its last
-saved totals first, then updates them when Cursor's API responds.
+results appear as each one responds, and figures still updating are dimmed.
 
 If recent work is missing or a new model shows no cost, refresh to rescan session history and
 update model pricing.
@@ -196,15 +205,10 @@ the environment. T3 cannot report limits for external OpenCode servers because t
 belong to the remote server. Limits need an OpenCode Go API key, or an OpenCode Console connected
 in OpenCode with an API key. A Console browser sign-in alone does not report them. You can also add
 your Go API key as `OPENCODE_API_KEY` in the OpenCode instance's **Environment variables**, then
-refresh provider status. Cursor reports
-its monthly allowance, including separate Auto and API usage, for `CURSOR_AUTH_TOKEN` when it is set,
-otherwise for the account you signed in with in T3 or set as `CURSOR_API_KEY`.
-Sign-in and API keys report limits only with Cursor's default API endpoint. If you configure a custom
-Cursor endpoint, use an explicit `CURSOR_AUTH_TOKEN` for limits.
+refresh provider status.
 
-Grok reports the remaining subscription allowance and reset time for its current billing period
-after signing in with `grok login`. Explicit `XAI_API_KEY` connections and custom authentication
-or endpoint configurations do not report subscription limits.
+Cursor and Grok account quotas show as unavailable. Consult their native account dashboards;
+local session totals and native context usage are independent of subscription limits.
 
 Muse Code reports its session and weekly windows and its tier once the Muse CLI has run in a thread.
 Until then it shows no limits. Readings are not kept across a server restart.

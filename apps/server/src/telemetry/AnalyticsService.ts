@@ -1,4 +1,4 @@
-// T3 ingest retains events and forwards to PostHog; UUIDs deduplicate retries there.
+// A configured collector receives PostHog-compatible batches; UUIDs deduplicate retries.
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import type { ClientOs } from "@t3tools/contracts";
 import * as Clock from "effect/Clock";
@@ -29,7 +29,7 @@ interface BufferedAnalyticsEvent {
   readonly event: string;
   readonly properties?: Readonly<Record<string, unknown>>;
   readonly capturedAt: string;
-  /** Sent under its own id, without the install id, so it links to nothing else. */
+  /** Sent under its own id without the install id; the recipient still sees network metadata. */
   readonly anonymous?: true;
 }
 
@@ -67,13 +67,9 @@ function retryDelayMs(failures: number, random: number): number {
 }
 
 const TelemetryEnvConfig = Config.all({
-  posthogKey: Config.String("T3CODE_POSTHOG_KEY").pipe(
-    Config.withDefault("phc_XOWci4oZP4VvLiEyrFqkFjP4CZn55mjYYBMREK5Wd6m"),
-  ),
-  posthogHost: Config.String("T3CODE_POSTHOG_HOST").pipe(
-    Config.withDefault("https://ingest.t3.codes"),
-  ),
-  enabled: Config.Boolean("T3CODE_TELEMETRY_ENABLED").pipe(Config.withDefault(true)),
+  posthogKey: Config.String("T3CODE_POSTHOG_KEY").pipe(Config.withDefault("")),
+  posthogHost: Config.String("T3CODE_POSTHOG_HOST").pipe(Config.withDefault("")),
+  enabled: Config.Boolean("T3CODE_TELEMETRY_ENABLED").pipe(Config.withDefault(false)),
   flushBatchSize: Config.Number("T3CODE_TELEMETRY_FLUSH_BATCH_SIZE").pipe(Config.withDefault(20)),
   maxBufferedEvents: Config.Number("T3CODE_TELEMETRY_MAX_BUFFERED_EVENTS").pipe(
     Config.withDefault(1_000),
@@ -120,33 +116,10 @@ function serverOsFromNodePlatform(platform: string): ClientOs {
   }
 }
 
-/** @public */
-/** @public */
-export const make = Effect.gen(function* () {
-  const telemetryConfig = yield* TelemetryEnvConfig;
-  const hostEnvironment = yield* HostProcess.Environment;
-  const awaitingShellConsent = hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1";
-  // A managed policy can switch analytics off over the environment, never on.
-  const policyAllows =
-    ManagedPolicy.deniedBy(yield* ManagedPolicy.ManagedPolicy, "telemetry") === undefined;
-  // A cached PATH does not establish consent from the current login shell.
-  const telemetryEnabled = Effect.suspend(() => {
-    if (!telemetryConfig.enabled || !policyAllows) return Effect.succeed(false);
-    if (!awaitingShellConsent) return Effect.succeed(true);
-    if (hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1")
-      return Effect.succeed(false);
-    const preference = hostEnvironment.T3CODE_TELEMETRY_ENABLED;
-    return Config.Boolean("T3CODE_TELEMETRY_ENABLED").pipe(
-      Config.withDefault(true),
-      Effect.provideService(
-        ConfigProvider.ConfigProvider,
-        ConfigProvider.fromEnv({
-          env: preference === undefined ? {} : { T3CODE_TELEMETRY_ENABLED: preference },
-        }),
-      ),
-      Effect.orElseSucceed(() => false),
-    );
-  });
+const makeEnabled = Effect.fn("AnalyticsService.initialize")(function* (
+  telemetryConfig: Config.Success<typeof TelemetryEnvConfig>,
+  telemetryEnabled: Effect.Effect<boolean>,
+) {
   const httpClient = yield* HttpClient.HttpClient;
   const serverConfig = yield* ServerConfig.ServerConfig;
   const { distinctId, installId } = yield* getTelemetryIdentity;
@@ -382,6 +355,68 @@ export const make = Effect.gen(function* () {
   );
 
   return AnalyticsService.of({ record, flush, recordOwners });
+});
+
+/** @public */
+export const make = Effect.gen(function* () {
+  const initialConfig = yield* TelemetryEnvConfig;
+  const hostEnvironment = yield* HostProcess.Environment;
+  const awaitingShellConsent = hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1";
+  const policyAllows =
+    ManagedPolicy.deniedBy(yield* ManagedPolicy.ManagedPolicy, "telemetry") === undefined;
+  const currentConfig = awaitingShellConsent
+    ? Effect.suspend(() =>
+        TelemetryEnvConfig.pipe(
+          Effect.provideService(
+            ConfigProvider.ConfigProvider,
+            ConfigProvider.fromEnv({
+              env: Object.fromEntries(
+                Object.entries(hostEnvironment).filter(
+                  (entry): entry is [string, string] => entry[1] !== undefined,
+                ),
+              ),
+            }),
+          ),
+          Effect.orElseSucceed(() => ({ ...initialConfig, enabled: false })),
+        ),
+      )
+    : Effect.succeed(initialConfig);
+  const telemetryEnabled = Effect.gen(function* () {
+    if (!policyAllows || hostEnvironment.T3CODE_DESKTOP_SHELL_DISCOVERY_PENDING === "1") {
+      return false;
+    }
+    const config = yield* currentConfig;
+    return config.enabled && config.posthogHost.trim() !== "" && config.posthogKey.trim() !== "";
+  });
+  // Keep the construction services and scope available when consent arrives in a later caller.
+  const initializationContext =
+    yield* Effect.context<Effect.Services<ReturnType<typeof makeEnabled>>>();
+  const initialized = yield* Ref.make<AnalyticsService["Service"] | undefined>(undefined);
+  // Consent can arrive after desktop startup. Nothing opens an identity, queue or timer before it.
+  const initialize = yield* Effect.cached(
+    currentConfig.pipe(
+      Effect.flatMap((config) => makeEnabled(config, telemetryEnabled)),
+      Effect.provideContext(initializationContext),
+      Effect.tap((service) => Ref.set(initialized, service)),
+    ),
+  );
+  const record: AnalyticsService["Service"]["record"] = Effect.fn(
+    "AnalyticsService.recordIfEnabled",
+  )(function* (event, properties, options) {
+    if (!(yield* telemetryEnabled)) return false;
+    return yield* (yield* initialize).record(event, properties, options);
+  });
+  const recordOwners: AnalyticsService["Service"]["recordOwners"] = Effect.fn(
+    "AnalyticsService.recordOwnersIfEnabled",
+  )(function* (owners, observedBy) {
+    if (owners.length === 0 || !(yield* telemetryEnabled)) return;
+    yield* (yield* initialize).recordOwners(owners, observedBy);
+  });
+  return AnalyticsService.of({
+    record,
+    flush: Ref.get(initialized).pipe(Effect.flatMap((service) => service?.flush ?? Effect.void)),
+    recordOwners,
+  });
 });
 
 export const layer = Layer.effect(AnalyticsService, make);

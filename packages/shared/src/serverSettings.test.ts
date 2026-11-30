@@ -18,7 +18,6 @@ import { createModelSelection } from "./model.ts";
 import { resolveProjectScripts } from "./projectScripts.ts";
 import {
   applyServerSettingsPatch,
-  fallbackTextGenerationModelSelection,
   modelPreferencesMigrationPatch,
   resolveModelPreferences,
   isModelSelectionProviderEnabled,
@@ -33,32 +32,7 @@ const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 
 const FOLDED_SERVER_SETTINGS = { ...DEFAULT_SERVER_SETTINGS, projectSettingsFolded: true };
 
-describe("fallbackTextGenerationModelSelection", () => {
-  it("uses Big Pickle when only OpenCode is enabled", () => {
-    expect(
-      fallbackTextGenerationModelSelection({}, (instanceId) => instanceId === "opencode"),
-    ).toEqual({ instanceId: "opencode", model: "opencode/big-pickle" });
-    const threadDefault = {
-      instanceId: ProviderInstanceId.make("opencode"),
-      model: "opencode-go/glm-5.3",
-    };
-    const providerInstances = {
-      [threadDefault.instanceId]: {
-        driver: ProviderDriverKind.make("opencode"),
-        config: { customModels: [threadDefault.model] },
-      },
-    };
-    // An exhausted Go quota leaves the custom model unusable but Big Pickle still works.
-    expect(
-      fallbackTextGenerationModelSelection(
-        providerInstances,
-        (instanceId, _driver, model) =>
-          instanceId === "opencode" && !model.startsWith("opencode-go/"),
-        { defaultModelSelection: threadDefault },
-      ),
-    ).toEqual({ instanceId: "opencode", model: "opencode/big-pickle" });
-  });
-
+describe("explicit thread fallback selection", () => {
   it("replaces and clears the fallback without carrying model options", () => {
     const fallbackModelSelection = { instanceId: ProviderInstanceId.make("codex"), model: "new" };
     const settings = applyServerSettingsPatch(
@@ -76,17 +50,6 @@ describe("fallbackTextGenerationModelSelection", () => {
     expect(
       applyServerSettingsPatch(settings, { fallbackModelSelection: null }).fallbackModelSelection,
     ).toBeNull();
-  });
-  it("falls back to a configured non-default instance", () => {
-    const configured = ProviderInstanceId.make("codex_work");
-    const providerInstances = {
-      [configured]: { driver: ProviderDriverKind.make("codex"), config: {} },
-    };
-    const fallback = fallbackTextGenerationModelSelection(
-      providerInstances,
-      (instanceId) => instanceId === configured,
-    );
-    expect(fallback?.instanceId).toBe(configured);
   });
 });
 
@@ -353,7 +316,7 @@ describe("serverSettings helpers", () => {
     });
   });
 
-  it("falls back from a disabled source control writer provider without clearing its selection", () => {
+  it("pins a disabled source control writer until an explicit selection change", () => {
     const instanceId = ProviderInstanceId.make("codex_writer");
     const sourceControlWriterModelSelection = createModelSelection(instanceId, "gpt-5.4-mini");
     const settings = {
@@ -372,12 +335,12 @@ describe("serverSettings helpers", () => {
       false,
     );
     expect(resolveSourceControlWriterModelSelection(settings, undefined, null)).toBe(
-      settings.textGenerationModelSelection,
+      sourceControlWriterModelSelection,
     );
     expect(settings.sourceControlWriterModelSelection).toBe(sourceControlWriterModelSelection);
   });
 
-  it("falls back from a removed instance whose id matches an inherited object key", () => {
+  it("keeps a removed selection without treating inherited object keys as providers", () => {
     for (const id of ["constructor", "toString", "valueOf"]) {
       const speechPostProcessingModelSelection = createModelSelection(
         ProviderInstanceId.make(id),
@@ -389,12 +352,12 @@ describe("serverSettings helpers", () => {
         false,
       );
       expect(resolveSpeechPostProcessingModelSelection(settings)).toBe(
-        settings.textGenerationModelSelection,
+        speechPostProcessingModelSelection,
       );
     }
   });
 
-  it("falls back from a writer provider that cannot generate application text", () => {
+  it("keeps an incapable writer selection so execution can report the problem", () => {
     const instanceId = ProviderInstanceId.make("acp_writer");
     const sourceControlWriterModelSelection = createModelSelection(instanceId, "default");
     const settings = {
@@ -424,12 +387,12 @@ describe("serverSettings helpers", () => {
     } satisfies ServerProvider;
 
     expect(resolveSourceControlWriterModelSelection(settings, [incapableProvider], null)).toBe(
-      settings.textGenerationModelSelection,
+      sourceControlWriterModelSelection,
     );
     expect(settings.sourceControlWriterModelSelection).toBe(sourceControlWriterModelSelection);
   });
 
-  it("routes every text task but review guides to a text generator, until it is turned off", () => {
+  it("preserves explicit destinations when a text generator is turned off", () => {
     const generatorId = ProviderInstanceId.make("openrouter");
     const selection = createModelSelection(generatorId, "openai/gpt-5-mini");
     const settings = (enabled: boolean) => ({
@@ -457,18 +420,14 @@ describe("serverSettings helpers", () => {
         [],
         null,
       ),
-    ).toBe(on.textGenerationModelSelection);
+    ).toBe(selection);
 
     const off = settings(false);
-    expect(resolveSourceControlWriterModelSelection(off, [], null)).toBe(
-      off.textGenerationModelSelection,
-    );
-    expect(resolveSpeechPostProcessingModelSelection(off, [])).toBe(
-      off.textGenerationModelSelection,
-    );
+    expect(resolveSourceControlWriterModelSelection(off, [], null)).toBe(selection);
+    expect(resolveSpeechPostProcessingModelSelection(off, [])).toBe(selection);
   });
 
-  it("falls back from a writer provider a project turned off, keeping it for other projects", () => {
+  it("keeps a project-disabled writer pinned instead of selecting another account", () => {
     const instanceId = ProviderInstanceId.make("codex_writer");
     const projectId = ProjectId.make("project-a");
     const sourceControlWriterModelSelection = createModelSelection(instanceId, "gpt-5.4-mini");
@@ -498,7 +457,7 @@ describe("serverSettings helpers", () => {
     } satisfies ServerProvider;
 
     expect(resolveSourceControlWriterModelSelection(settings, [provider], projectId)).toBe(
-      settings.textGenerationModelSelection,
+      sourceControlWriterModelSelection,
     );
     expect(resolveSourceControlWriterModelSelection(settings, [provider], null)).toBe(
       sourceControlWriterModelSelection,
@@ -538,7 +497,7 @@ describe("serverSettings helpers", () => {
       sourceControlWriterModelSelection,
     );
     expect(resolveSourceControlWriterModelSelection(settings, [provider], null)).toBe(
-      settings.textGenerationModelSelection,
+      sourceControlWriterModelSelection,
     );
   });
 
@@ -1058,7 +1017,7 @@ describe("synchronized model preferences", () => {
 });
 
 describe("resolveSpeechPostProcessingModelSelection", () => {
-  it("follows the text generation model until a usable cleanup model is set", () => {
+  it("follows text generation only until an explicit cleanup model is set", () => {
     const textGeneration = createModelSelection(ProviderInstanceId.make("codex"), "gpt-6-luna");
     const cleanup = createModelSelection(ProviderInstanceId.make("claudeAgent"), "claude-haiku", [
       { id: "effort", value: "low" },
@@ -1078,7 +1037,7 @@ describe("resolveSpeechPostProcessingModelSelection", () => {
           },
         },
       }),
-    ).toBe(textGeneration);
+    ).toEqual(cleanup);
     expect(
       resolveSpeechPostProcessingModelSelection(pinned, [
         {
@@ -1088,7 +1047,7 @@ describe("resolveSpeechPostProcessingModelSelection", () => {
           supportsTextGeneration: false,
         },
       ] as never),
-    ).toBe(textGeneration);
+    ).toEqual(cleanup);
     expect(
       applyServerSettingsPatch(pinned, { speechPostProcessingModelSelection: null })
         .speechPostProcessingModelSelection,

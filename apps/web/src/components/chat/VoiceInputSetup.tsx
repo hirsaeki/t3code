@@ -1,3 +1,4 @@
+import { SpeechModelAttribution } from "../settings/SpeechModelAttribution";
 import { T, Var, msg, useGT, useLocale } from "gt-react";
 import { m } from "~/i18n/messages";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -136,6 +137,7 @@ export function VoiceInputSetup(props: {
                       <T>Includes a 1.2 MB silence detector.</T>
                     )}
                   </p>
+                  <SpeechModelAttribution model={model} />
                   {props.downloading ? (
                     <div role="status" className="space-y-1.5">
                       <div

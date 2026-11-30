@@ -1,0 +1,84 @@
+HEIC decoder: source access and recombination
+===========================================
+
+t3-fork's HEIC conversion uses heic-to/csp 1.5.2, including libheif 1.22.2
+and libde265 1.0.16. heic-to's LICENSE grants LGPL version 3 or, at your
+option, a later version. The package's own LICENSE is preserved in its
+package inventory entry. The original libheif and libde265 COPYING files
+follow this notice and include the GNU LGPL and GPL texts and their
+upstream notices. These libraries are provided without warranty.
+
+The fork imports the published CSP JavaScript build and bundles it with
+the application. It does not edit the library sources. The upstream CSP
+decoder uses asm.js (USE_WASM=0, USE_UNSAFE_EVAL=0); it is not a separately
+distributed WebAssembly module. Bundling and minification are part of the
+application build. Modification of the libraries, and reverse engineering
+for debugging those modifications, are permitted under their licenses.
+
+Corresponding source and build scripts
+-------------------------------------
+
+Complete versioned source, including upstream copyright notices and build
+scripts, can be downloaded without charge at:
+
+* heic-to 1.5.2:
+  https://github.com/hoppergee/heic-to/tree/v1.5.2
+  https://github.com/hoppergee/heic-to/archive/refs/tags/v1.5.2.tar.gz
+  The README describes the codec build; esbuild.mjs builds heic-to/csp.
+* libheif 1.22.2:
+  https://github.com/strukturag/libheif/tree/v1.22.2
+  https://github.com/strukturag/libheif/archive/refs/tags/v1.22.2.tar.gz
+  The build-emscripten.sh script builds the JavaScript codec.
+* libde265 1.0.16:
+  https://github.com/strukturag/libde265/tree/v1.0.16
+  https://github.com/strukturag/libde265/releases/download/v1.0.16/libde265-1.0.16.tar.gz
+* The application source and build scripts are available under MIT:
+  https://github.com/hirsaeki/t3code
+  https://github.com/hirsaeki/t3code/releases
+  Use the source archive for the same tag as the distributed application.
+
+Recombine the application with a modified decoder
+-----------------------------------------------
+
+1. Download the matching application source and the three library sources
+   above. Keep their copyright and license notices, and record your changes.
+2. Set up the Emscripten/native build prerequisites described in heic-to's
+   versioned README. From libheif 1.22.2's source directory, create a buildjs
+   directory and run this inside it:
+
+     LIBDE265_VERSION=1.0.16 USE_UNSAFE_EVAL=0 USE_WASM=0 ../build-emscripten.sh ..
+
+   The upstream README also describes its macOS llvm-nm path adjustment.
+   Copy the resulting libheif.js into the heic-to source checkout as
+   src/lib/libheif-without-unsafe-eval.js. Install heic-to's declared build
+   dependencies and run npm run build there to rebuild dist/csp/heic-to.js.
+3. In your application checkout, set the heic-to override in
+   pnpm-workspace.yaml to file:/absolute/path/to/your/heic-to checkout.
+   Run vp install to update your local install and lockfile. The application
+   source and build scripts are supplied so that this replacement can be
+   recombined with the application; no signing key is needed for a local
+   development build.
+4. Run vp run --filter @t3tools/web build for the web client, or
+   vp run build:desktop for the desktop build pipeline. The existing
+   repository packaging scripts can then package your rebuilt application.
+   Retain the required notices and corresponding source when redistributing
+   the result, including the source for your library modifications.
+
+These are source-based reconstruction instructions; the fork does not claim
+to have independently reproduced the upstream codec byte for byte.
+
+Distribution responsibility
+---------------------------
+
+Each distributor must offer the matching application source from the same
+release location and keep equivalent access to the library sources above
+available for as long as the applicable license requires. If an upstream
+source location becomes unavailable, provide an equivalent source mirror
+and update the directions shipped with the affected distribution. A link
+to a third party does not transfer that responsibility. This notice is an
+access direction under GPLv3 section 6(d), not a substitute written offer.
+
+License references:
+https://www.gnu.org/licenses/lgpl-3.0.html
+https://www.gnu.org/licenses/gpl-3.0.html
+https://www.gnu.org/licenses/gpl-faq.html#SourceAndBinaryOnDifferentSites

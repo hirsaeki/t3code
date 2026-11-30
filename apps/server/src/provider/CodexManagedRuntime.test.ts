@@ -271,9 +271,19 @@ it.live.each(
     }).pipe(
       Effect.scoped,
       Effect.provide(
-        ServerConfig.layerTest(process.cwd(), {
-          prefix: "t3-managed-runtime-",
-        }).pipe(Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))),
+        Layer.effect(
+          ServerConfig.ServerConfig,
+          Effect.map(ServerConfig.ServerConfig, (config) =>
+            ServerConfig.ServerConfig.of({
+              ...config,
+              mode: "desktop",
+              desktopBootstrapToken: "fixture-desktop-bootstrap",
+            }),
+          ),
+        ).pipe(
+          Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-managed-runtime-" })),
+          Layer.provideMerge(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+        ),
       ),
     ),
 );

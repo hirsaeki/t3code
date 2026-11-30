@@ -190,6 +190,25 @@ describe("AddProviderInstanceDialog environment routing", () => {
     });
   });
 
+  it("explains native data use and downstream ownership before creating an instance", async () => {
+    setup();
+    await using _screen = await render(dialog());
+    await click("Show more");
+    await act(async () => radio("Muse Code")!.click());
+    expect(document.body.textContent).toContain("Muse inherits native Contributor mode");
+    expect(
+      document.querySelector<HTMLAnchorElement>(
+        'a[href="https://dev.meta.ai/docs/muse-code/subscriptions#contributor-mode"]',
+      ),
+    ).not.toBeNull();
+    await act(async () => radio("fx")!.click());
+    expect(document.body.textContent).toContain("control authentication, data use, and billing");
+    expect(document.body.textContent).not.toContain("Muse inherits native Contributor mode");
+    await click("Use Kilo Code");
+    expect(document.body.textContent).toContain("does not approve its downstream services");
+    expect(settingsHooks.mutate).not.toHaveBeenCalled();
+  });
+
   it("keeps fx and the ACP Registry under Show more", async () => {
     setup();
     await using _screen = await render(dialog());

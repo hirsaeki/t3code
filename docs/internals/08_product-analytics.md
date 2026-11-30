@@ -1,6 +1,9 @@
 # Product analytics
 
-The server owns analytics delivery, opt-out, and identity for every connected client. Clients never
+The server owns analytics delivery, explicit opt-in, and identity for every connected client.
+This fork defaults analytics off and has no default collector or project key. An enabled flag,
+collector host, and key are all required. Identity, queues, background flush and shutdown flush
+are initialized lazily after consent, including desktop consent discovered after startup. Clients never
 load the PostHog browser SDK, PostHog person profiles stay disabled, and visiting hosted web without
 an authenticated connection does not count as product use.
 
@@ -42,5 +45,8 @@ an authenticated connection does not count as product use.
 - Delivery ([`AnalyticsService.ts`](../../apps/server/src/telemetry/AnalyticsService.ts)) attaches a
   UUID per event, backs off on failure, and drops batches after bounded retries so a stuck batch
   cannot loop forever.
-- Dev-runner servers and CI smoke tests disable telemetry (and relay tracing) by default so they do
-  not inflate install counts; set `T3CODE_TELEMETRY_ENABLED=true` to test locally.
+- Product analytics opt-in does not imply relay diagnostics consent. Relay tracing requires
+  `T3CODE_RELAY_TELEMETRY_ENABLED=true`; an explicit product opt-out remains a veto. Hosted web
+  and mobile have their own controls, documented in [usage data and diagnostics](../user/telemetry.md).
+- IDs are pseudonymous, not anonymous. Resetting a local ID cannot delete events or historical
+  sign-in-derived identities already retained by a collector.

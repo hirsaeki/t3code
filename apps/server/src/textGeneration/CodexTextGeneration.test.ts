@@ -1,5 +1,4 @@
 import {
-  DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER,
   ProjectId,
   ProviderDriverKind,
   type ModelSelection,
@@ -787,6 +786,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
               Effect.succeed(instances.find((instance) => instance.instanceId === id)),
           }),
           ServerSettings.layerTest({
+            helperTextGenerationEnabled: true,
             providerInstances: {
               [fallback]: {
                 driver: ProviderDriverKind.make("claudeAgent"),
@@ -822,123 +822,122 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         projectId,
       })
       .pipe(Effect.exit);
-    if (
-      primaryState === "exhausted" ||
-      primaryState === "disabled, fallback disabled for project"
-    ) {
+    if (primaryState !== "ready" && primaryState !== "pending") {
       expect(Exit.isFailure(generated)).toBe(true);
       expect(calls).toEqual([]);
-      if (primaryState === "exhausted" && Exit.isFailure(generated)) {
+      if (Exit.isFailure(generated)) {
         expect(Cause.squash(generated.cause)).toMatchObject({
-          detail: expect.stringContaining("usage limit"),
+          operation: "generateThreadTitle",
+          detail: expect.stringContaining(
+            primaryState === "exhausted" ? "usage limit" : "cannot run this request",
+          ),
         });
       }
       return;
     }
     expect(generated).toEqual(Exit.succeed({ title: "Generated title" }));
-    expect(calls).toEqual([
-      primaryState === "ready" ||
-      primaryState === "pending" ||
-      primaryState === "not installed, fallback disabled for project" ||
-      primaryState === "signed out, fallback failed"
-        ? selection
-        : primaryState === "not installed, fallback model cannot generate text" ||
-            primaryState === "disabled, thread default model cannot generate text"
-          ? {
-              instanceId: fallback,
-              model:
-                DEFAULT_TEXT_GENERATION_MODEL_BY_PROVIDER[ProviderDriverKind.make("claudeAgent")],
-            }
-          : threadDefault,
-    ]);
+    expect(calls).toEqual([selection]);
   }),
 );
 
-it.effect(
-  "a review guide aimed at a text generator falls back to an agent that can read the checkout",
-  () =>
-    Effect.gen(function* () {
-      const claude = ProviderInstanceId.make("claudeAgent");
-      const driver = ProviderDriverKind.make("claudeAgent");
-      const calls: ModelSelection[] = [];
-      const instance = {
-        instanceId: claude,
-        driverKind: driver,
-        continuationIdentity: { driverKind: driver, continuationKey: claude },
-        displayName: undefined,
-        enabled: true,
-        snapshot: {
-          getSnapshot: Effect.succeed<ServerProvider>({
-            instanceId: claude,
-            driver,
-            enabled: true,
-            installed: true,
-            status: "ready",
-            auth: { status: "authenticated" },
-            version: null,
-            checkedAt: "1970-01-01T00:00:00Z",
-            models: [],
-            slashCommands: [],
-            skills: [],
-          }),
-        } as ProviderInstance["snapshot"],
-        orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
-        textGeneration: TextGeneration.TextGeneration.of({
-          generateCommitMessage: () => Effect.die("unused"),
-          generatePrContent: () => Effect.die("unused"),
-          generateBranchName: () => Effect.die("unused"),
-          generateThreadTitle: () => Effect.die("unused"),
-          generateTranscriptionPostProcessing: () => Effect.die("unused"),
-          generateReviewGuide: (input) =>
-            Effect.sync(() => {
-              calls.push(input.modelSelection);
-              return {} as TextGeneration.ReviewGuideGenerationResult;
-            }),
+it.effect("a review guide requires explicitly selecting an agent that can read the checkout", () =>
+  Effect.gen(function* () {
+    const claude = ProviderInstanceId.make("claudeAgent");
+    const driver = ProviderDriverKind.make("claudeAgent");
+    const calls: ModelSelection[] = [];
+    const instance = {
+      instanceId: claude,
+      driverKind: driver,
+      continuationIdentity: { driverKind: driver, continuationKey: claude },
+      displayName: undefined,
+      enabled: true,
+      snapshot: {
+        getSnapshot: Effect.succeed<ServerProvider>({
+          instanceId: claude,
+          driver,
+          enabled: true,
+          installed: true,
+          status: "ready",
+          auth: { status: "authenticated" },
+          version: null,
+          checkedAt: "1970-01-01T00:00:00Z",
+          models: [],
+          slashCommands: [],
+          skills: [],
         }),
-      } satisfies ProviderInstance;
-      const serviceWith = (instances: ReadonlyArray<ProviderInstance>) =>
-        TextGeneration.make.pipe(
-          Effect.provide(
-            Layer.mergeAll(
-              Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
-                listInstances: Effect.succeed(instances),
-                getInstance: (id) =>
-                  Effect.succeed(instances.find((candidate) => candidate.instanceId === id)),
-              }),
-              ServerSettings.layerTest({}),
-              Layer.mock(TextGenerators.TextGenerators)({
-                runner: (id) =>
-                  Effect.succeed(
-                    id === "openrouter"
-                      ? () => Effect.die("a text generator cannot investigate")
-                      : undefined,
-                  ),
-              }),
-              Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-                resolveLink: () => Effect.die("unused"),
-              }),
-              ProviderInstallationGate.layer,
-            ),
+      } as ProviderInstance["snapshot"],
+      orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
+      textGeneration: TextGeneration.TextGeneration.of({
+        generateCommitMessage: () => Effect.die("unused"),
+        generatePrContent: () => Effect.die("unused"),
+        generateBranchName: () => Effect.die("unused"),
+        generateThreadTitle: () => Effect.die("unused"),
+        generateTranscriptionPostProcessing: () => Effect.die("unused"),
+        generateReviewGuide: (input) =>
+          Effect.sync(() => {
+            calls.push(input.modelSelection);
+            return {} as TextGeneration.ReviewGuideGenerationResult;
+          }),
+      }),
+    } satisfies ProviderInstance;
+    const serviceWith = (instances: ReadonlyArray<ProviderInstance>) =>
+      TextGeneration.make.pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
+              listInstances: Effect.succeed(instances),
+              getInstance: (id) =>
+                Effect.succeed(instances.find((candidate) => candidate.instanceId === id)),
+            }),
+            ServerSettings.layerTest({
+              helperTextGenerationEnabled: true,
+              textGenerators: {
+                [ProviderInstanceId.make("openrouter")]: {
+                  kind: "openaiCompatible",
+                  enabled: true,
+                  baseUrl: "https://openrouter.example.test",
+                  apiKey: "",
+                },
+              },
+            }),
+            Layer.mock(TextGenerators.TextGenerators)({
+              runner: (id) =>
+                Effect.succeed(
+                  id === "openrouter"
+                    ? () => Effect.die("a text generator cannot investigate")
+                    : undefined,
+                ),
+            }),
+            Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
+              resolveLink: () => Effect.die("unused"),
+            }),
+            ProviderInstallationGate.layer,
           ),
-        );
-      const input = {
-        cwd: "/tmp",
-        projectCwd: "/tmp",
-        number: 1,
-        title: "Change",
-        description: "",
-        baseBranch: "main",
-        baseCommit: "abc",
-        settledReview: "",
-        modelSelection: { instanceId: ProviderInstanceId.make("openrouter"), model: "some/model" },
-      };
-      yield* (yield* serviceWith([instance])).generateReviewGuide(input);
-      expect(calls.map((selection) => selection.instanceId)).toEqual([claude]);
-
-      // With no agent ready, it says what is missing instead of looking up a provider by that id.
-      const failure = yield* Effect.flip((yield* serviceWith([])).generateReviewGuide(input));
-      expect(failure.detail).toMatch(
-        /^Review guides need a coding agent that can read the checkout/,
+        ),
       );
-    }),
+    const input = {
+      cwd: "/tmp",
+      projectCwd: "/tmp",
+      number: 1,
+      title: "Change",
+      description: "",
+      baseBranch: "main",
+      baseCommit: "abc",
+      settledReview: "",
+      modelSelection: { instanceId: ProviderInstanceId.make("openrouter"), model: "some/model" },
+    };
+    const service = yield* serviceWith([instance]);
+    const blocked = yield* service.generateReviewGuide(input).pipe(Effect.flip);
+    expect(blocked.detail).toContain("helper requests never switch accounts automatically");
+    expect(calls).toEqual([]);
+
+    const selectedAgent = { instanceId: claude, model: "agent-model" };
+    yield* service.generateReviewGuide({ ...input, modelSelection: selectedAgent });
+    expect(calls).toEqual([selectedAgent]);
+
+    // With no agent ready, it still refuses to run the text generator.
+    const failure = yield* Effect.flip((yield* serviceWith([])).generateReviewGuide(input));
+    expect(failure.detail).toContain("cannot run this request");
+    expect(calls).toEqual([selectedAgent]);
+  }),
 );

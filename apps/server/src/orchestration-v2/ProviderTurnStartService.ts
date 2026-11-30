@@ -76,6 +76,7 @@ import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import { unsentManualContinuationSource } from "@t3tools/shared/orchestrationV2ManualContinuation";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
+import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import {
   ContextHandoffBackgroundWorkError,
   knownProviderFailureMessage,
@@ -300,6 +301,7 @@ export const layer: Layer.Layer<
   | ProviderAuthService.ProviderAuthService
   | ProjectionStore.ProjectionStoreV2
   | ProviderSessionManager.ProviderSessionManagerV2
+  | ProviderAdapterRegistry.ProviderAdapterRegistryV2
   | RunExecutionService.RunExecutionServiceV2
   | RuntimePolicy.RuntimePolicyV2
   | TurnItemPositionStore.TurnItemPositionStoreV2
@@ -319,6 +321,7 @@ export const layer: Layer.Layer<
     const providerAuth = yield* ProviderAuthService.ProviderAuthService;
     const projectionStore = yield* ProjectionStore.ProjectionStoreV2;
     const providerSessions = yield* ProviderSessionManager.ProviderSessionManagerV2;
+    const providerAdapters = yield* ProviderAdapterRegistry.ProviderAdapterRegistryV2;
     const runExecution = yield* RunExecutionService.RunExecutionServiceV2;
     const runtimePolicy = yield* RuntimePolicy.RuntimePolicyV2;
     const restoreMissingWorktree = yield* makeRestoreMissingWorktree;
@@ -725,6 +728,70 @@ export const layer: Layer.Layer<
           });
         },
       );
+      let guest = providerMessage.context?.guest;
+      // Recovery and Resume may send a new message while continuing the guest's original request.
+      if (
+        guest === undefined &&
+        (run.restartContinuationOfRunId ??
+          run.manualContinuationOfRunId ??
+          run.usageLimitContinuationOfRunId) !== undefined
+      ) {
+        const runsById = new Map(projection.runs.map((candidate) => [candidate.id, candidate]));
+        const messagesById = new Map(
+          projection.messages.map((candidate) => [candidate.id, candidate]),
+        );
+        let source = run;
+        const visited = new Set<RunId>();
+        while (guest === undefined) {
+          const sourceId =
+            source.restartContinuationOfRunId ??
+            source.manualContinuationOfRunId ??
+            source.usageLimitContinuationOfRunId;
+          if (sourceId === undefined || visited.has(sourceId)) break;
+          visited.add(sourceId);
+          const previous = runsById.get(sourceId);
+          if (previous === undefined) break;
+          const previousMessage =
+            messagesById.get(previous.userMessageId) ??
+            (yield* projectionStore.getThreadRecords(run.threadId, ["messages"], {
+              messageIds: [previous.userMessageId],
+            })).messages[0];
+          guest = previousMessage?.context?.guest;
+          source = previous;
+        }
+      }
+      const guestBillingAllowed = (fresh: boolean) =>
+        guest === undefined
+          ? Effect.succeed(true)
+          : guest.apiBillingProviderInstanceId !== run.providerInstanceId
+            ? Effect.succeed(false)
+            : (
+                providerAdapters.canExecuteGuestRequest?.(run.providerInstanceId, { fresh }) ??
+                Effect.succeed(false)
+              ).pipe(Effect.orElseSucceed(() => false));
+      if (!(yield* guestBillingAllowed(true))) {
+        yield* settleRunBeforeStart({
+          run,
+          rootNode,
+          attempt,
+          turnItems: projection.turnItems,
+          signal: "guest-api-billing-required",
+          status: "failed",
+          now: yield* DateTime.now,
+          providerInstanceId: run.providerInstanceId,
+          itemProviderThreadId: providerThread.id,
+          item: {
+            type: "error",
+            title: "Guest request cannot use this account",
+            failure: makeProviderFailure({
+              class: "permission_error",
+              message:
+                "Guest requests require the owner-approved provider instance and verified API key authentication. Send a new guest request after reviewing the API billing destination.",
+            }),
+          },
+        });
+        return;
+      }
       if (
         expandAssistantCitationsForProvider(providerMessage.text).length >
         PROVIDER_SEND_TURN_MAX_INPUT_CHARS
@@ -2170,6 +2237,15 @@ export const layer: Layer.Layer<
       const retryHandoffIds = new Set(retryHandoff.handoffs.map((handoff) => handoff.id));
       const startWithHandoffs = Effect.fn("ProviderTurnStartService.startWithHandoffs")(
         function* (turnInput: Parameters<typeof session.startTurn>[0], compact = false) {
+          if (!(yield* guestBillingAllowed(true))) {
+            return yield* new ProviderAdapter.ProviderAdapterTurnStartError({
+              driver: session.driver,
+              threadId: run.threadId,
+              providerThreadId: runningProviderThread.id,
+              runId: run.id,
+              cause: "Guest API billing authorization is no longer valid for this provider.",
+            });
+          }
           const delivery = yield* deliverContextHandoffs({
             handoffs: [...effectiveHandoffs, ...retryHandoff.handoffs],
             deferInline: compact || slashCommand,
@@ -2306,9 +2382,10 @@ export const layer: Layer.Layer<
               }),
         ),
       );
-      const deliverySession = carriesPendingContext
-        ? makeDeliverySession(session, startWithHandoffs)
-        : session;
+      const deliverySession =
+        carriesPendingContext || guest !== undefined
+          ? makeDeliverySession(session, startWithHandoffs)
+          : session;
       return runExecution.startRootRun({
         commandId: CommandId.make(`command:effect:provider-turn.start:${run.id}`),
         appThread: projection.thread,

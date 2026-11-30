@@ -153,6 +153,8 @@ const SpeechBenchmarkWire = Schema.Struct({
 
 export const EnvironmentSpeechModel = Schema.Struct({
   id: SpeechModelId,
+  license: Schema.optionalKey(Schema.String),
+  sourceUrl: Schema.optionalKey(Schema.String),
   name: Schema.String,
   description: Schema.String,
   size: Schema.Finite,

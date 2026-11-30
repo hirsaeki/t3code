@@ -44,6 +44,35 @@ it.layer(NodeServices.layer)("writeFileStringAtomically", (it) => {
       }),
   );
 
+  it.effect("uses a scoped temporary prefix and removes its interrupted write only", () =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const root = yield* fs.makeTempDirectoryScoped({ prefix: "t3-atomic-write-" });
+      const filePath = path.join(root, "usage-cache.json");
+      const unrelated = path.join(root, "t3-write-unrelated");
+      yield* fs.makeDirectory(unrelated);
+      const started = yield* Deferred.make<void>();
+      const paused = FileSystem.make({
+        ...fs,
+        rename: () => Deferred.succeed(started, undefined).pipe(Effect.andThen(Effect.never)),
+      });
+      const writing = yield* writeFileStringAtomically({
+        filePath,
+        contents: "private-derived-data",
+        tempPrefix: "usage-cache.json.",
+      }).pipe(Effect.provideService(FileSystem.FileSystem, paused), Effect.forkChild);
+      yield* Deferred.await(started);
+      assert.strictEqual(
+        (yield* fs.readDirectory(root)).filter((name) => name.startsWith("usage-cache.json."))
+          .length,
+        1,
+      );
+      yield* Fiber.interrupt(writing);
+      assert.deepStrictEqual(yield* fs.readDirectory(root), ["t3-write-unrelated"]);
+    }),
+  );
+
   it.effect("streams iterable contents across write batches", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

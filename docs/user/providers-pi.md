@@ -3,6 +3,15 @@
 T3 Code can use your existing Pi coding agent installation while keeping Pi's models, auth,
 extensions, skills, context files, and native session history.
 
+## Providers, extensions, and accounts
+
+Pi's configured model provider or gateway receives the request and sets its data-use and billing
+terms. Review the source and license of each installed extension or package, especially one that
+adds authentication or routes models elsewhere. Configure accounts through Pi's documented
+[provider settings](https://docs.pi.dev/latest) and verify the selected account on the host.
+T3's support for Pi does not preapprove arbitrary extensions or downstream services. See
+[native-agent data and accounts](./install.md#native-agent-data-and-accounts).
+
 ## Set Up Pi
 
 1. Install [Pi](https://pi.dev) on the machine running the T3 Code server. Pi requires Node.js

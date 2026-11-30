@@ -26,7 +26,11 @@ provider instance's environment overrides to use ACP v1.
 4. Confirm the name and instance ID, then complete the agent's sign-in step.
 
 Search only shows agents that can run on the connected server. Registry agents are third-party
-code; review an agent's source and license before adding it.
+code; review an agent's source and license before adding it. Use its **Source** and **Docs**
+links to identify the actual maintainer, supported authentication, model endpoint, and billing
+account. The registry's license covers the registry itself, not every listed agent or service.
+Neither registry inclusion nor a successful checksum is approval of unknown downstream
+integrations. See [native-agent data and accounts](./install.md#native-agent-data-and-accounts).
 
 ## Add a local command
 
@@ -135,11 +139,11 @@ Checkpoint rollback restores your files as usual. ACP agents cannot rewind their
 so the next turn after a rollback starts a fresh agent session and T3 Code sends it the kept
 conversation, without the turns you rolled back.
 
-Select an ACP model in **Settings → Threads → Text generation model** to use it for generated text,
-such as thread titles, commit messages, and pull request descriptions. Branch names use this model
-unless a source-control writer model is configured. Each request opens a separate session outside
-the project checkout. T3 requests session deletion when the agent supports it. The agent controls
-whether it retains session history.
+Enable **AI text helpers** in **Settings → Threads**, then select an ACP model under
+**Text generation model** to use it for thread titles, commit messages, and pull request descriptions.
+Branch names use this model unless a source-control writer model is configured. Each request opens
+a separate session outside the project checkout. T3 requests session deletion when the agent
+supports it. The agent controls whether it retains session history.
 
 ## Advanced configuration
 
