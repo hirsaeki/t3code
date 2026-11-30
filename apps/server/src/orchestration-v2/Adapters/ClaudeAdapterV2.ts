@@ -1004,7 +1004,7 @@ function queryRunnerError(cause: unknown, method: string): ClaudeAgentSdkQueryRu
     : new ClaudeAgentSdkQueryRunnerError({
         cause,
         method,
-        ...(Schema.is(ClaudeExecutionAuth.ClaudeExecutionAuthError)(cause)
+        ...(ClaudeExecutionAuth.isClaudeExecutionAuthError(cause)
           ? { executionAuthReason: cause.reason }
           : {}),
       });

@@ -36,6 +36,8 @@ export class ClaudeExecutionAuthError extends Schema.TaggedError<ClaudeExecution
   }
 }
 
+export const isClaudeExecutionAuthError = Schema.is(ClaudeExecutionAuthError);
+
 type ClaudeExecutionAuthInput = Pick<
   ClaudeQueryOptions,
   | "pathToClaudeCodeExecutable"
@@ -151,7 +153,7 @@ export const make = Effect.fn("ClaudeExecutionAuth.make")(function* () {
     Effect.scoped,
     Effect.timeout("20 seconds"),
     Effect.mapError((error) =>
-      Schema.is(ClaudeExecutionAuthError)(error)
+      isClaudeExecutionAuthError(error)
         ? error
         : new ClaudeExecutionAuthError({ reason: "unknown" }),
     ),
@@ -186,7 +188,7 @@ export const make = Effect.fn("ClaudeExecutionAuth.make")(function* () {
     },
     Effect.timeout("20 seconds"),
     Effect.mapError((error) =>
-      Schema.is(ClaudeExecutionAuthError)(error)
+      isClaudeExecutionAuthError(error)
         ? error
         : new ClaudeExecutionAuthError({ reason: "unknown" }),
     ),

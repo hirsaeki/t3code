@@ -694,7 +694,7 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         enabled: true,
         installed: true,
         status: "ready",
-        auth: { status: "authenticated" },
+        auth: { status: "authenticated", type: "api_key" },
         version: null,
         checkedAt: "1970-01-01T00:00:00Z",
         models: [],
@@ -761,7 +761,19 @@ it.effect.each(PREFLIGHT_PRIMARY_STATES)("text generation preflight: %s", (prima
         continuationIdentity: { driverKind: driver, continuationKey: instanceId },
         displayName: undefined,
         enabled: true,
-        snapshot: { getSnapshot: Effect.succeed(snapshot) } as ProviderInstance["snapshot"],
+        snapshot: {
+          getSnapshot: Effect.succeed(snapshot),
+          refresh: Effect.succeed<ServerProvider>(
+            primaryState === "pending" && instanceId === primary
+              ? {
+                  ...snapshot,
+                  installed: true,
+                  status: "ready",
+                  auth: { status: "authenticated", type: "api_key" },
+                }
+              : snapshot,
+          ),
+        } as ProviderInstance["snapshot"],
         orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
         textGeneration: TextGeneration.TextGeneration.of({
           generateCommitMessage: () => Effect.die("unused"),
@@ -845,6 +857,19 @@ it.effect("a review guide requires explicitly selecting an agent that can read t
     const claude = ProviderInstanceId.make("claudeAgent");
     const driver = ProviderDriverKind.make("claudeAgent");
     const calls: ModelSelection[] = [];
+    const snapshot: ServerProvider = {
+      instanceId: claude,
+      driver,
+      enabled: true,
+      installed: true,
+      status: "ready",
+      auth: { status: "authenticated", type: "api_key" },
+      version: null,
+      checkedAt: "1970-01-01T00:00:00Z",
+      models: [],
+      slashCommands: [],
+      skills: [],
+    };
     const instance = {
       instanceId: claude,
       driverKind: driver,
@@ -852,19 +877,8 @@ it.effect("a review guide requires explicitly selecting an agent that can read t
       displayName: undefined,
       enabled: true,
       snapshot: {
-        getSnapshot: Effect.succeed<ServerProvider>({
-          instanceId: claude,
-          driver,
-          enabled: true,
-          installed: true,
-          status: "ready",
-          auth: { status: "authenticated" },
-          version: null,
-          checkedAt: "1970-01-01T00:00:00Z",
-          models: [],
-          slashCommands: [],
-          skills: [],
-        }),
+        getSnapshot: Effect.succeed(snapshot),
+        refresh: Effect.succeed(snapshot),
       } as ProviderInstance["snapshot"],
       orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
       textGeneration: TextGeneration.TextGeneration.of({

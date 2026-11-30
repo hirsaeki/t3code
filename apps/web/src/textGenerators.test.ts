@@ -40,7 +40,10 @@ describe("textGenerationPolicyDisabledReason", () => {
     });
     expect(
       textGenerationPolicyDisabledReason(
-        { ...DEFAULT_SERVER_SETTINGS, providerAutomationRelaxed: { antigravity: true } },
+        {
+          ...DEFAULT_SERVER_SETTINGS,
+          providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: true },
+        },
         [provider],
         provider.instanceId,
         "gemini-pro",

@@ -195,7 +195,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
         providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: false },
       });
       const saved = yield* decodeServerSettingsJson(yield* fs.readFileString(config.settingsPath));
-      assert.deepEqual(saved.providerAutomationRelaxed, { antigravity: false, codex: true });
+      assert.deepEqual(saved.providerAutomationRelaxed, {
+        [ProviderDriverKind.make("antigravity")]: false,
+        [ProviderDriverKind.make("codex")]: true,
+      });
       assert.deepEqual(
         (yield* service.getSettings).providerAutomationRelaxed,
         saved.providerAutomationRelaxed,

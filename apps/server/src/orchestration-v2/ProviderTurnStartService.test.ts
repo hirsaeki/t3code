@@ -3696,8 +3696,8 @@ effectIt.effect("rechecks current policy before sending an owner prompt after op
     expect(harness.open).toHaveBeenCalledTimes(1);
     expect(harness.startRootRun).toHaveBeenCalledTimes(1);
     expect(harness.startTurn).not.toHaveBeenCalled();
-    expect(harness.executionDenial.mock.calls).toEqual([
-      ...Array.from({ length: 2 }, () => [
+    expect(harness.executionDenial.mock.calls).toEqual(
+      Array.from({ length: 2 }, () => [
         harness.newInstanceId,
         {
           origin: "interactive",
@@ -3707,7 +3707,7 @@ effectIt.effect("rechecks current policy before sending an owner prompt after op
           fresh: true,
         },
       ]),
-    ]);
+    );
   }),
 );
 

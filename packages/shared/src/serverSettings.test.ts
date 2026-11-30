@@ -88,11 +88,14 @@ describe("serverSettings helpers", () => {
         },
       }).helperTextGenerationEnabled,
     ).toBe(false);
-    const inherited = decodeServerSettings({
+    const inherited = {
       ...helperSettings(),
       textGenerationModelSelection: managedSelection,
-      sourceControlWriterModelSelection: { instanceId: "codex", model: "native" },
-    });
+      sourceControlWriterModelSelection: {
+        instanceId: ProviderInstanceId.make("codex"),
+        model: "native",
+      },
+    };
     expect(
       applyServerSettingsPatch(inherited, { sourceControlWriterModelSelection: null })
         .helperTextGenerationEnabled,
@@ -100,10 +103,10 @@ describe("serverSettings helpers", () => {
   });
 
   it("preserves consent for the same managed account and unrelated settings", () => {
-    const settings = decodeServerSettings({
+    const settings = {
       ...helperSettings(),
       textGenerationModelSelection: managedSelection,
-    });
+    };
     expect(
       applyServerSettingsPatch(settings, {
         textGenerationModelSelection: { model: "another-model" },
