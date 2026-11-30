@@ -52,6 +52,7 @@ import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import { retryClerkLoad, useClerkLoadFailed } from "../clerk/clerkLoadFailure";
 import { useT3ConnectAuthPrompt } from "../clerk/useT3ConnectAuthPrompt";
 import { completeOnboarding } from "../../onboarding/firstRun";
+import { WelcomePermissions, useWelcomePermissions } from "./WelcomePermissions";
 import {
   groupOnboardingProjects,
   partitionOnboardingProjects,
@@ -124,7 +125,7 @@ const SCAN_LIMIT_MESSAGE = msg(
 
 /**
  * First-run page for one computer: its agents, the projects found in agent history, and the
- * phone app. Every part is optional except one ready agent to start chatting.
+ * phone app. Confirm the host permission choices before starting or setting up the phone.
  */
 export function WelcomePage({
   environmentId,
@@ -138,7 +139,9 @@ export function WelcomePage({
   const label =
     environments.find((environment) => environment.environmentId === environmentId)?.label ??
     gt("this computer");
-  const agentReady = useWelcomeAgents(environmentId).readyCount > 0;
+  const { readyCount, serverConfig } = useWelcomeAgents(environmentId);
+  const agentReady = readyCount > 0;
+  const permissions = useWelcomePermissions(environmentId, serverConfig);
   // The phone and `t3` on PATH belong to the primary computer, so only it offers them.
   const isPrimary = usePrimaryEnvironmentId() === environmentId;
   // The same access Settings → Sharing & access checks.
@@ -262,6 +265,7 @@ export function WelcomePage({
   const selected = projectImport.canWrite ? projectImport.selected : [];
   const newCount = selected.filter(projectImport.isNew).length;
   const start = () => {
+    if (!permissions.ready) return;
     keepChoicesRef.current = scans.some((scan) => scan.data === null);
     if (selected.length === 0) {
       projectImport.finishAfterImport();
@@ -302,6 +306,11 @@ export function WelcomePage({
                 isPrimary={isPrimary}
                 onImportSourceEnabled={() => scans[0]?.refresh()}
               />
+              {permissions.visible ? (
+                <WelcomeSection title={gt("Permissions")}>
+                  <WelcomePermissions permissions={permissions} disabled={isImporting} />
+                </WelcomeSection>
+              ) : null}
               <ProjectsSection
                 scan={scans[0]}
                 projectImport={projectImport}
@@ -309,13 +318,17 @@ export function WelcomePage({
                 canDiscover={canImportProjects}
                 onDiscover={() => setDiscoverProjects(true)}
               />
-              {showPhone ? <PhoneSection environmentId={environmentId} /> : null}
+              {showPhone && permissions.ready ? <PhoneSection environmentId={environmentId} /> : null}
             </div>
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
               {agentReady ? (
                 <span />
               ) : (
-                <Button variant="ghost-muted" disabled={isImporting} onClick={start}>
+                <Button
+                  variant="ghost-muted"
+                  disabled={isImporting || !permissions.ready}
+                  onClick={start}
+                >
                   <T>Start without an agent</T>
                 </Button>
               )}
@@ -325,7 +338,7 @@ export function WelcomePage({
                     <T>Set up one agent to start.</T>
                   </span>
                 )}
-                <Button disabled={!agentReady || isImporting} onClick={start}>
+                <Button disabled={!agentReady || isImporting || !permissions.ready} onClick={start}>
                   {isImporting
                     ? selected.length > 0
                       ? gt("Importing…")

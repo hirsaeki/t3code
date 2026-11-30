@@ -43,8 +43,8 @@ disconnect an otherwise healthy conversation.
 By default, any device signed in to your T3 Connect account can open a linked
 machine. To require approval instead, turn on **Require approval for new
 devices** with the T3 Connect settings in **Settings → Sharing & access** on the
-host, or when you first set up T3 Connect. Then someone who takes over your T3
-Connect account cannot reach the machine from a new device without your
+host, in the [Welcome page](./welcome-page.md#permissions), or when you first
+set up T3 Connect. Then someone who takes over your T3 Connect account cannot reach the machine from a new device without your
 approval. Review the devices that are already approved, described below.
 
 A new device waits and shows a code such as `K7QM-2XFD`. Approve it from a
