@@ -150,9 +150,7 @@ function ProviderAutomationSettings({
   const settings = environment.serverConfig.settings;
   return (
     <View className="gap-2 py-4">
-      <Text className="px-4 text-base font-t3-bold text-foreground">
-        {gt("Automation policy")}
-      </Text>
+      <Text className="px-4 text-base font-t3-bold text-foreground">{gt("Automation policy")}</Text>
       <Text className="px-4 text-xs text-foreground-muted">
         {messages(PROVIDER_AUTOMATION_NOTICE)}
       </Text>

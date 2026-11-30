@@ -5,8 +5,14 @@ import type {
 } from "@t3tools/contracts";
 
 export function executionOriginForMessage(
-  thread: Pick<OrchestrationV2AppThread, "linkOrigin" | "delegatedFrom" | "workflowRun" | "lineage" | "creationSource">,
-  message: Pick<OrchestrationV2ConversationMessage, "createdBy" | "creationSource" | "scheduledTaskId" | "senderThreadId" | "linkedSender">,
+  thread: Pick<
+    OrchestrationV2AppThread,
+    "linkOrigin" | "delegatedFrom" | "workflowRun" | "lineage" | "creationSource"
+  >,
+  message: Pick<
+    OrchestrationV2ConversationMessage,
+    "createdBy" | "creationSource" | "scheduledTaskId" | "senderThreadId" | "linkedSender"
+  >,
 ): ProviderExecutionOrigin {
   if (
     thread.linkOrigin !== undefined ||
@@ -17,8 +23,10 @@ export function executionOriginForMessage(
     message.senderThreadId !== undefined ||
     message.linkedSender !== undefined ||
     (message.createdBy === "agent" && message.creationSource !== "provider")
-  ) return "delegation";
-  if (thread.workflowRun !== undefined || message.scheduledTaskId !== undefined) return "background";
+  )
+    return "delegation";
+  if (thread.workflowRun !== undefined || message.scheduledTaskId !== undefined)
+    return "background";
   if (message.creationSource === "provider") return "interactive";
   return message.createdBy === "user" && ["web", "mobile"].includes(message.creationSource)
     ? "interactive"

@@ -472,7 +472,8 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
       );
       expect(codexSnapshot).toMatchObject({ status: "ready", installed: true, version: "0.0.0" });
       expect(claudeSnapshot).toMatchObject({
-        status: "ready",
+        status: "error",
+        availability: "unavailable",
         installed: true,
         version: "2.1.219",
       });
@@ -505,7 +506,8 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
       const claude = yield* registry.getInstance(claudeId);
 
       expect(yield* claude!.snapshot.refresh).toMatchObject({
-        status: "ready",
+        status: "error",
+        availability: "unavailable",
         version: "2.1.219",
         auth: { status: "authenticated" },
       });
@@ -689,7 +691,8 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
 
       const first = yield* claude!.snapshot.refresh;
       expect(first).toMatchObject({
-        status: "ready",
+        status: "error",
+        availability: "unavailable",
         auth: { status: "authenticated", email: "account-a@example.com", workspaceId: "org-a" },
         slashCommands: expect.arrayContaining([expect.objectContaining({ name: "last-good" })]),
       });
@@ -721,7 +724,8 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
       failProbe = false;
       const recovered = yield* claude!.snapshot.refresh;
       expect(recovered).toMatchObject({
-        status: "ready",
+        status: "error",
+        availability: "unavailable",
         auth: { status: "authenticated", email: "account-b@example.com", workspaceId: "org-b" },
         slashCommands: expect.arrayContaining([expect.objectContaining({ name: "recovered" })]),
       });
@@ -733,7 +737,8 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
       failProbe = true;
       const sameAccountFailure = yield* claude!.snapshot.refresh;
       expect(sameAccountFailure).toMatchObject({
-        status: "ready",
+        status: "error",
+        availability: "unavailable",
         auth: { status: "authenticated", email: "account-b@example.com", workspaceId: "org-b" },
         slashCommands: expect.arrayContaining([expect.objectContaining({ name: "recovered" })]),
       });

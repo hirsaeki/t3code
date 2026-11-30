@@ -2849,18 +2849,23 @@ const make = Effect.gen(function* () {
         Effect.mapError(() => failure("orchestration_error", "Unable to read server settings.")),
       );
       const inherited = parent?.thread.modelSelection;
-      const source = scope.thread === undefined ? undefined : providers.find(
-        (provider) => provider.instanceId === scope.thread!.providerInstanceId,
-      );
-      const sourceDenied = scope.thread === undefined ? undefined : source === undefined
-        ? "The calling agent's effective authentication could not be verified."
-        : providerExecutionDenial({
-            provider: source,
-            ...(inherited?.instanceId === source.instanceId
-              ? { model: advertisedModel(source, inherited.model) } : {}),
-            origin: "delegation",
-            relaxed: settings.providerAutomationRelaxed[source.driver] === true,
-          });
+      const source =
+        scope.thread === undefined
+          ? undefined
+          : providers.find((provider) => provider.instanceId === scope.thread!.providerInstanceId);
+      const sourceDenied =
+        scope.thread === undefined
+          ? undefined
+          : source === undefined
+            ? "The calling agent's effective authentication could not be verified."
+            : providerExecutionDenial({
+                provider: source,
+                ...(inherited?.instanceId === source.instanceId
+                  ? { model: advertisedModel(source, inherited.model) }
+                  : {}),
+                origin: "delegation",
+                relaxed: settings.providerAutomationRelaxed[source.driver] === true,
+              });
       const searchTerms = input.search?.toLowerCase().split(/\s+/).filter(Boolean) ?? [];
       return {
         parentThreadId: parent?.thread.id ?? null,
@@ -2885,21 +2890,26 @@ const make = Effect.gen(function* () {
               parent.thread.projectId,
               provider.instanceId,
             );
-          const constraints = [...providerConstraints(
-            enabledForCaller ? provider : { ...provider, enabled: false },
-            orchestrationCapableInstanceIds.has(provider.instanceId),
-          )];
-          const modelDenial = (model: ServerProviderModel | undefined) => providerExecutionDenial({
-            provider,
-            ...(model === undefined ? {} : { model }),
-            origin: "delegation",
-            relaxed: settings.providerAutomationRelaxed[provider.driver] === true,
-          });
+          const constraints = [
+            ...providerConstraints(
+              enabledForCaller ? provider : { ...provider, enabled: false },
+              orchestrationCapableInstanceIds.has(provider.instanceId),
+            ),
+          ];
+          const modelDenial = (model: ServerProviderModel | undefined) =>
+            providerExecutionDenial({
+              provider,
+              ...(model === undefined ? {} : { model }),
+              origin: "delegation",
+              relaxed: settings.providerAutomationRelaxed[provider.driver] === true,
+            });
           const allowedModels = provider.models.filter((model) => modelDenial(model) === undefined);
-          const denied = sourceDenied ?? (allowedModels.length === 0 ? modelDenial(undefined) : undefined);
+          const denied =
+            sourceDenied ?? (allowedModels.length === 0 ? modelDenial(undefined) : undefined);
           if (constraints.length === 0 && denied !== undefined) constraints.push(denied);
           const { listed, omitted } = listCapabilityModels({
-            provider: allowedModels.length === 0 ? provider : { ...provider, models: allowedModels },
+            provider:
+              allowedModels.length === 0 ? provider : { ...provider, models: allowedModels },
             preferences: settings.providerModelPreferences?.[provider.instanceId],
             searchTerms,
             isPinned: (model) =>

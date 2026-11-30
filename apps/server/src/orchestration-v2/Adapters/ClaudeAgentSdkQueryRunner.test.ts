@@ -243,74 +243,102 @@ const resumedMcpQueryInput = {
 
 it.effect.each(["subscription", "unknown"] as const)(
   "rejects %s authentication before launching an SDK query",
-  (reason) => Effect.gen(function* () {
-    const querySpy = vi.spyOn(ClaudeSdk, "query");
-    yield* Effect.addFinalizer(() => Effect.sync(() => querySpy.mockRestore()));
-    const runner = yield* ClaudeAgentSdkQueryRunner;
-    const error = yield* runner.open(resumedMcpQueryInput).pipe(Effect.flip);
-    assert.equal(querySpy.mock.calls.length, 0);
-    assert.include(error.message, reason === "subscription" ? "subscription credentials" : "could not be verified");
-  }).pipe(
-    Effect.provide(layerQueryRunner.pipe(
-      Layer.provide(PortScanner.layerTest),
-      Layer.provide(Layer.succeed(ProviderEventLoggers, { native: undefined, canonical: undefined })),
-      Layer.provide(Layer.succeed(ClaudeExecutionAuth.ClaudeExecutionAuth, {
-        check: () => Effect.fail(new ClaudeExecutionAuth.ClaudeExecutionAuthError({ reason })),
-        checkRuntime: () => Effect.void,
-      })),
-      Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-    )),
-  ),
+  (reason) =>
+    Effect.gen(function* () {
+      const querySpy = vi.spyOn(ClaudeSdk, "query");
+      yield* Effect.addFinalizer(() => Effect.sync(() => querySpy.mockRestore()));
+      const runner = yield* ClaudeAgentSdkQueryRunner;
+      const error = yield* runner.open(resumedMcpQueryInput).pipe(Effect.flip);
+      assert.equal(querySpy.mock.calls.length, 0);
+      assert.include(
+        error.message,
+        reason === "subscription" ? "subscription credentials" : "could not be verified",
+      );
+    }).pipe(
+      Effect.provide(
+        layerQueryRunner.pipe(
+          Layer.provide(PortScanner.layerTest),
+          Layer.provide(
+            Layer.succeed(ProviderEventLoggers, { native: undefined, canonical: undefined }),
+          ),
+          Layer.provide(
+            Layer.succeed(ClaudeExecutionAuth.ClaudeExecutionAuth, {
+              check: () =>
+                Effect.fail(new ClaudeExecutionAuth.ClaudeExecutionAuthError({ reason })),
+              checkRuntime: () => Effect.void,
+            }),
+          ),
+          Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+        ),
+      ),
+    ),
 );
 
-it.effect("rechecks authentication before offering another prompt to an existing SDK process", () => {
-  let authorized = true;
-  let checks = 0;
-  let runtimeChecks = 0;
-  return Effect.gen(function* () {
-    let promptStream: AsyncIterable<ClaudeSdk.SDKUserMessage> | undefined;
-    const querySpy = vi.spyOn(ClaudeSdk, "query").mockImplementation(({ prompt }) => {
-      if (typeof prompt === "string") throw new Error("Expected streaming input");
-      promptStream = prompt;
-      return { close: vi.fn() } as unknown as ClaudeSdk.Query;
-    });
-    yield* Effect.addFinalizer(() => Effect.sync(() => querySpy.mockRestore()));
-    const runner = yield* ClaudeAgentSdkQueryRunner;
-    const { mcpServers: _mcpServers, ...options } = resumedMcpQueryInput.options;
-    const session = yield* runner.open({ ...resumedMcpQueryInput, options });
-    yield* Effect.addFinalizer(() => session.close.pipe(Effect.orDie));
-    const message = (content: string): ClaudeSdk.SDKUserMessage => ({
-      type: "user",
-      message: { role: "user", content },
-      parent_tool_use_id: null,
-      session_id: FORK_SESSION_ID,
-    });
-    authorized = false;
-    yield* session.offer(message("must not reach inference")).pipe(Effect.flip);
-    authorized = true;
-    yield* session.offer(message("authorized follow-up"));
-    const delivered = yield* Effect.promise(() => promptStream![Symbol.asyncIterator]().next());
-    assert.deepEqual(delivered.value, message("authorized follow-up"));
-    assert.equal(checks, 3);
-    assert.equal(runtimeChecks, 2);
-    assert.equal(querySpy.mock.calls.length, 1);
-  }).pipe(
-    Effect.provide(layerQueryRunner.pipe(
-      Layer.provide(PortScanner.layerTest),
-      Layer.provide(Layer.succeed(ProviderEventLoggers, { native: undefined, canonical: undefined })),
-      Layer.provide(Layer.succeed(ClaudeExecutionAuth.ClaudeExecutionAuth, {
-        check: () => Effect.suspend(() => {
-          checks++;
-          return authorized ? Effect.succeed("api" as const) : Effect.fail(
-            new ClaudeExecutionAuth.ClaudeExecutionAuthError({ reason: "subscription" }),
-          );
-        }),
-        checkRuntime: () => Effect.sync(() => { runtimeChecks++; }),
-      })),
-      Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
-    )),
-  );
-});
+it.effect(
+  "rechecks authentication before offering another prompt to an existing SDK process",
+  () => {
+    let authorized = true;
+    let checks = 0;
+    let runtimeChecks = 0;
+    return Effect.gen(function* () {
+      let promptStream: AsyncIterable<ClaudeSdk.SDKUserMessage> | undefined;
+      const querySpy = vi.spyOn(ClaudeSdk, "query").mockImplementation(({ prompt }) => {
+        if (typeof prompt === "string") throw new Error("Expected streaming input");
+        promptStream = prompt;
+        return { close: vi.fn() } as unknown as ClaudeSdk.Query;
+      });
+      yield* Effect.addFinalizer(() => Effect.sync(() => querySpy.mockRestore()));
+      const runner = yield* ClaudeAgentSdkQueryRunner;
+      const { mcpServers: _mcpServers, ...options } = resumedMcpQueryInput.options;
+      const session = yield* runner.open({ ...resumedMcpQueryInput, options });
+      yield* Effect.addFinalizer(() => session.close.pipe(Effect.orDie));
+      const message = (content: string): ClaudeSdk.SDKUserMessage => ({
+        type: "user",
+        message: { role: "user", content },
+        parent_tool_use_id: null,
+        session_id: FORK_SESSION_ID,
+      });
+      authorized = false;
+      yield* session.offer(message("must not reach inference")).pipe(Effect.flip);
+      authorized = true;
+      yield* session.offer(message("authorized follow-up"));
+      const delivered = yield* Effect.promise(() => promptStream![Symbol.asyncIterator]().next());
+      assert.deepEqual(delivered.value, message("authorized follow-up"));
+      assert.equal(checks, 3);
+      assert.equal(runtimeChecks, 2);
+      assert.equal(querySpy.mock.calls.length, 1);
+    }).pipe(
+      Effect.provide(
+        layerQueryRunner.pipe(
+          Layer.provide(PortScanner.layerTest),
+          Layer.provide(
+            Layer.succeed(ProviderEventLoggers, { native: undefined, canonical: undefined }),
+          ),
+          Layer.provide(
+            Layer.succeed(ClaudeExecutionAuth.ClaudeExecutionAuth, {
+              check: () =>
+                Effect.suspend(() => {
+                  checks++;
+                  return authorized
+                    ? Effect.succeed("api" as const)
+                    : Effect.fail(
+                        new ClaudeExecutionAuth.ClaudeExecutionAuthError({
+                          reason: "subscription",
+                        }),
+                      );
+                }),
+              checkRuntime: () =>
+                Effect.sync(() => {
+                  runtimeChecks++;
+                }),
+            }),
+          ),
+          Layer.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)),
+        ),
+      ),
+    );
+  },
+);
 
 it.effect("resumes a session whose history exceeds the status-probe output limit", () =>
   Effect.gen(function* () {

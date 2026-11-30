@@ -457,13 +457,15 @@ export const layer: Layer.Layer<
             input.threadId,
           );
           const thread = yield* projections.getThread(input.threadId);
-          const denied = yield* providerAdapters.executionDenial?.(loaded.session.value.instanceId, {
-            origin: executionOriginForMessage(thread, message),
-            binding: message.context?.executionBinding,
-            model: input.modelSelection?.model ?? run.modelSelection.model,
-            cwd: loaded.session.value.providerSession.cwd,
-            fresh: true,
-          }) ?? Effect.succeed(undefined);
+          const denied = yield* (
+            providerAdapters.executionDenial?.(loaded.session.value.instanceId, {
+              origin: executionOriginForMessage(thread, message),
+              binding: message.context?.executionBinding,
+              model: input.modelSelection?.model ?? run.modelSelection.model,
+              cwd: loaded.session.value.providerSession.cwd,
+              fresh: true,
+            }) ?? Effect.undefined
+          );
           if (denied !== undefined) {
             return yield* new ProviderTurnControlError({
               threadId: input.threadId,

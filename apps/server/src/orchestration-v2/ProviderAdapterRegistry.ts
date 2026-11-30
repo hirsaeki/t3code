@@ -87,7 +87,9 @@ export class ProviderAdapterRegistryV2 extends Context.Service<
 export const layerFromProviderInstanceRegistry: Layer.Layer<
   ProviderAdapterRegistryV2,
   never,
-  ProviderInstanceRegistry.ProviderInstanceRegistry | ModelManifest.ModelManifest | ServerSettings.ServerSettingsService
+  | ProviderInstanceRegistry.ProviderInstanceRegistry
+  | ModelManifest.ModelManifest
+  | ServerSettings.ServerSettingsService
 > = Layer.effect(
   ProviderAdapterRegistryV2,
   Effect.gen(function* () {
@@ -178,38 +180,56 @@ export const layerFromProviderInstanceRegistry: Layer.Layer<
           Effect.map((available) => available.map((instance) => instance.instanceId)),
         );
       }),
-      executionDenial: Effect.fn("ProviderAdapterRegistry.executionDenial")(function* (instanceId, input) {
-        const instance = yield* instances.getInstance(instanceId);
-        if (!instance?.enabled) return "The selected provider instance is unavailable or disabled.";
-        if (instance.auth?.isChangingCredentials && (yield* instance.auth.isChangingCredentials)) {
-          return "The selected provider's authentication is changing. Retry after sign-in finishes.";
-        }
-        const current = yield* settings.getSettings;
-        const managed = disallowedDriverReason(settings.managedPolicy, instance.driverKind);
-        if (managed !== undefined) return managed;
-        const snapshot: ProviderWorkspaceSnapshot = yield* instance.driverKind === "opencode" && input.cwd && instance.snapshotForCwd
-          ? instance.snapshotForCwd(input.cwd)
-          : input.fresh ? instance.snapshot.refresh : instance.snapshot.getSnapshot;
-        if (input.origin !== "interactive" && snapshot.workspaceModelsPending) {
-          return "The selected workspace model's effective authentication could not be verified. Refresh its configuration before retrying automation.";
-        }
-        const models = snapshot.workspaceModels
-          ? [...snapshot.workspaceModels, ...snapshot.models] : snapshot.models;
-        const denial = providerExecutionDenial({
-          provider: snapshot,
-          origin: input.origin,
-          relaxed: current.providerAutomationRelaxed[instance.driverKind] === true,
-          helperConsent: current.helperTextGenerationEnabled,
-          model: models.find((model) => model.slug === input.model),
-        });
-        if (denial !== undefined) return denial;
-        if (snapshot.auth.subscriptionSharing === true &&
-          (input.binding?.instanceId !== instanceId || !snapshot.auth.executionIdentity ||
-            input.binding.identity !== snapshot.auth.executionIdentity)) {
-          return "The ChatGPT account or sign-in changed, or this queued request has no owner authorization for it. Send a new request after reviewing the connected account. Existing work is never moved to another account automatically.";
-        }
-        return undefined;
-      }, Effect.catch(() => Effect.succeed("Could not verify the destination's execution authorization. Refresh its authentication and retry."))),
+      executionDenial: Effect.fn("ProviderAdapterRegistry.executionDenial")(
+        function* (instanceId, input) {
+          const instance = yield* instances.getInstance(instanceId);
+          if (!instance?.enabled)
+            return "The selected provider instance is unavailable or disabled.";
+          if (
+            instance.auth?.isChangingCredentials &&
+            (yield* instance.auth.isChangingCredentials)
+          ) {
+            return "The selected provider's authentication is changing. Retry after sign-in finishes.";
+          }
+          const current = yield* settings.getSettings;
+          const managed = disallowedDriverReason(settings.managedPolicy, instance.driverKind);
+          if (managed !== undefined) return managed;
+          const snapshot: ProviderWorkspaceSnapshot = yield* instance.driverKind === "opencode" &&
+          input.cwd &&
+          instance.snapshotForCwd
+            ? instance.snapshotForCwd(input.cwd)
+            : input.fresh
+              ? instance.snapshot.refresh
+              : instance.snapshot.getSnapshot;
+          if (input.origin !== "interactive" && snapshot.workspaceModelsPending) {
+            return "The selected workspace model's effective authentication could not be verified. Refresh its configuration before retrying automation.";
+          }
+          const models = snapshot.workspaceModels
+            ? [...snapshot.workspaceModels, ...snapshot.models]
+            : snapshot.models;
+          const denial = providerExecutionDenial({
+            provider: snapshot,
+            origin: input.origin,
+            relaxed: current.providerAutomationRelaxed[instance.driverKind] === true,
+            helperConsent: current.helperTextGenerationEnabled,
+            model: models.find((model) => model.slug === input.model),
+          });
+          if (denial !== undefined) return denial;
+          if (
+            snapshot.auth.subscriptionSharing === true &&
+            (input.binding?.instanceId !== instanceId ||
+              !snapshot.auth.executionIdentity ||
+              input.binding.identity !== snapshot.auth.executionIdentity)
+          ) {
+            return "The ChatGPT account or sign-in changed, or this queued request has no owner authorization for it. Send a new request after reviewing the connected account. Existing work is never moved to another account automatically.";
+          }
+          return undefined;
+        },
+        Effect.orElseSucceed(
+          () =>
+            "Could not verify the destination's execution authorization. Refresh its authentication and retry.",
+        ),
+      ),
       canExecuteGuestRequest: Effect.fn("ProviderAdapterRegistry.canExecuteGuestRequest")(
         function* (instanceId, options) {
           const instance = yield* instances.getInstance(instanceId);

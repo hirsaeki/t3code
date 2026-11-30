@@ -83,7 +83,9 @@ describe("serverSettings helpers", () => {
   it("also invalidates helper enablement for project routes and inherited writer routes", () => {
     expect(
       applyServerSettingsPatch(helperSettings(), {
-        projectSettingsOverrides: { project: { reviewGuideModelSelection: managedSelection } },
+        projectSettingsOverrides: {
+          [ProjectId.make("project")]: { reviewGuideModelSelection: managedSelection },
+        },
       }).helperTextGenerationEnabled,
     ).toBe(false);
     const inherited = decodeServerSettings({
@@ -105,7 +107,7 @@ describe("serverSettings helpers", () => {
     expect(
       applyServerSettingsPatch(settings, {
         textGenerationModelSelection: { model: "another-model" },
-        providerAutomationRelaxed: { codex: true },
+        providerAutomationRelaxed: { [ProviderDriverKind.make("codex")]: true },
       }).helperTextGenerationEnabled,
     ).toBe(true);
     expect(
@@ -117,18 +119,18 @@ describe("serverSettings helpers", () => {
 
   it("relaxes and restores one provider without changing other providers or project settings", () => {
     const relaxed = applyServerSettingsPatch(DEFAULT_SERVER_SETTINGS, {
-      providerAutomationRelaxed: { antigravity: true },
+      providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: true },
     });
     const another = applyServerSettingsPatch(relaxed, {
-      providerAutomationRelaxed: { codex: true },
+      providerAutomationRelaxed: { [ProviderDriverKind.make("codex")]: true },
     });
     const restored = applyServerSettingsPatch(another, {
-      providerAutomationRelaxed: { antigravity: false },
+      providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: false },
     });
     expect(restored.providerAutomationRelaxed).toEqual({ antigravity: false, codex: true });
     const injected = decodeServerSettingsPatch({
       projectSettingsOverrides: {
-        project: { providerAutomationRelaxed: { antigravity: true } },
+        project: { providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: true } },
       },
       providerInstances: {
         custom: { driver: "antigravity", providerAutomationRelaxed: true },

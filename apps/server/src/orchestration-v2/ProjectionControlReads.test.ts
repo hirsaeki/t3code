@@ -403,7 +403,7 @@ it.effect.each(storageCases)(
                 layerEvents,
                 McpAppModelContext.layerEmpty,
                 Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
-                  executionDenial: () => Effect.succeed(undefined),
+                  executionDenial: () => Effect.undefined,
                 }),
               ),
             ),

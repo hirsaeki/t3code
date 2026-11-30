@@ -1758,9 +1758,11 @@ it.effect("offers agent feedback tools only while the setting is on, to every cl
           McpHttpServer.layerToolSearch,
         ),
       ).pipe(
-        Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
-          executionDenial: () => Effect.succeed(undefined),
-        })),
+        Layer.provide(
+          Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
+            executionDenial: () => Effect.undefined,
+          }),
+        ),
         Layer.provide(Layer.succeedContext(settingsContext)),
         Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
         Layer.provide(Layer.mock(Feedback.FeedbackService)({})),
@@ -2143,13 +2145,16 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
       const scopes = new Map([
         ["deferringToken", scopeFor("deferringToken")],
         ["otherToken", scopeFor("otherToken")],
-        ["consumerToken", {
-          ...scopeFor("consumerToken"),
-          thread: {
-            ...scopeFor("consumerToken").thread,
-            providerInstanceId: ProviderInstanceId.make("antigravity"),
+        [
+          "consumerToken",
+          {
+            ...scopeFor("consumerToken"),
+            thread: {
+              ...scopeFor("consumerToken").thread,
+              providerInstanceId: ProviderInstanceId.make("antigravity"),
+            },
           },
-        }],
+        ],
       ]);
       const tool = (name: string, description: string) =>
         Tool.make(name, {
@@ -2184,18 +2189,23 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
           McpHttpServer.layerToolSearch,
         ),
       ).pipe(
-        Layer.provide(Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
-          executionDenial: (instanceId, input) => Effect.succeed(
-            instanceId === "antigravity" ? providerExecutionDenial({
-              provider: {
-                driver: ProviderDriverKind.make("antigravity"),
-                auth: { status: "authenticated", type: "oauth-personal" },
-              },
-              origin: input.origin,
-              relaxed: true,
-            }) : undefined,
-          ),
-        })),
+        Layer.provide(
+          Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
+            executionDenial: (instanceId, input) =>
+              Effect.succeed(
+                instanceId === "antigravity"
+                  ? providerExecutionDenial({
+                      provider: {
+                        driver: ProviderDriverKind.make("antigravity"),
+                        auth: { status: "authenticated", type: "oauth-personal" },
+                      },
+                      origin: input.origin,
+                      relaxed: true,
+                    })
+                  : undefined,
+              ),
+          }),
+        ),
         Layer.provide(ServerSettings.layerTest()),
         Layer.provide(McpToolAccessTestkit.liveThreadsLayer),
         Layer.provide(
@@ -2266,26 +2276,37 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
       const other = yield* session("otherToken", false);
       const consumer = yield* session("consumerToken", true);
       const allTools = [
-        "delegate_task", "preview_open", "schedule_task", "t3_pending_request", "t3_queue",
+        "delegate_task",
+        "preview_open",
+        "schedule_task",
+        "t3_pending_request",
+        "t3_queue",
         "t3_thread_transfer",
       ];
       expect(yield* deferring.listed).toEqual(["delegate_task", "tool_search"]);
       expect(yield* other.listed).toEqual(allTools);
       expect(yield* consumer.listed).toEqual(["tool_search"]);
       for (const [name, action] of [
-        ["delegate_task", undefined], ["schedule_task", undefined],
-        ["t3_queue", "edit"], ["t3_queue", "promote_to_steer"],
-        ["t3_pending_request", "respond"], ["t3_thread_transfer", "fork"],
+        ["delegate_task", undefined],
+        ["schedule_task", undefined],
+        ["t3_queue", "edit"],
+        ["t3_queue", "promote_to_steer"],
+        ["t3_pending_request", "respond"],
+        ["t3_thread_transfer", "fork"],
         ["t3_thread_transfer", "merge_back"],
       ] as const) {
-        expect(JSON.stringify(yield* consumer.rawCall(name, action ? { action } : {})))
-          .toContain("Antigravity consumer OAuth");
+        expect(JSON.stringify(yield* consumer.rawCall(name, action ? { action } : {}))).toContain(
+          "Antigravity consumer OAuth",
+        );
       }
       expect((yield* consumer.call("preview_open", {})).structuredContent).toEqual({});
       expect((yield* consumer.call("t3_queue", { action: "list" })).structuredContent).toEqual({});
-      expect((yield* consumer.call("t3_pending_request", { action: "list" })).structuredContent).toEqual({});
-      expect((yield* consumer.call("tool_search", { query: "schedule" })).structuredContent)
-        .toEqual({ tools: [] });
+      expect(
+        (yield* consumer.call("t3_pending_request", { action: "list" })).structuredContent,
+      ).toEqual({});
+      expect(
+        (yield* consumer.call("tool_search", { query: "schedule" })).structuredContent,
+      ).toEqual({ tools: [] });
       // Unlisted tools stay callable.
       expect((yield* deferring.call("schedule_task", {})).structuredContent).toEqual({});
 

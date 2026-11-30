@@ -146,10 +146,7 @@ const cases: ReadonlyArray<OriginCase> = [
 describe("executionOriginForMessage", () => {
   it.each(cases)("$name", ({ thread, message, expected }) => {
     expect(
-      executionOriginForMessage(
-        { ...directThread, ...thread },
-        { ...directMessage, ...message },
-      ),
+      executionOriginForMessage({ ...directThread, ...thread }, { ...directMessage, ...message }),
     ).toBe(expected);
   });
 });

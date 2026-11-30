@@ -133,9 +133,7 @@ const check = (
     const snapshot = yield* checkKiroProviderStatus(
       options.settings ?? settings,
       options.environment ?? {},
-    ).pipe(
-      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, cli.spawner),
-    );
+    ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, cli.spawner));
     return { snapshot, invoked: cli.invoked };
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 

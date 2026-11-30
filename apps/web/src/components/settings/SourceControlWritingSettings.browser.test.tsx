@@ -115,7 +115,7 @@ async function setup(settings?: UnifiedSettings) {
           installed: true,
           version: null,
           status: "ready",
-          auth: { status: "authenticated" },
+          auth: { status: "authenticated", type: "chatgpt" },
           checkedAt: "2026-01-01T00:00:00.000Z",
           models: [
             { slug: "first", name: "First model", isCustom: false, capabilities: null },

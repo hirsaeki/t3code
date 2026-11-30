@@ -293,7 +293,7 @@ function managedHelperRoutes(settings: ServerSettings): ReadonlySet<string> {
     const instance = settings.providerInstances[selection.instanceId];
     if (
       instance?.driver === "codex" &&
-      Predicate.isRecord(instance.config) &&
+      Predicate.hasProperty(instance.config, "setupMode") &&
       instance.config.setupMode === "managed"
     ) {
       routes.add(`${purpose}:${selection.instanceId}`);

@@ -3413,10 +3413,12 @@ describe("ClaudeAdapterV2 MCP credential channel", () => {
         },
       });
     }).pipe(
-      Effect.provide(ClaudeAdapterV2.layerQueryRunner.pipe(
-        Layer.provide(verifiedApiAuth),
-        Layer.provide(PortScanner.layerTest),
-      )),
+      Effect.provide(
+        ClaudeAdapterV2.layerQueryRunner.pipe(
+          Layer.provide(verifiedApiAuth),
+          Layer.provide(PortScanner.layerTest),
+        ),
+      ),
       Effect.provideService(ProviderEventLoggers.ProviderEventLoggers, {
         ...ProviderEventLoggers.NoOpProviderEventLoggers,
         native,

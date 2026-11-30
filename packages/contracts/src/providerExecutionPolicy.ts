@@ -13,16 +13,26 @@ export function providerExecutionDenial(input: {
   readonly origin: ProviderExecutionOrigin;
   readonly relaxed?: boolean;
   readonly helperConsent?: boolean;
-  readonly model?: Pick<ServerProviderModel, "executionAuth">;
+  readonly model?: Pick<ServerProviderModel, "executionAuth"> | undefined;
 }): string | undefined {
   const { provider, origin } = input;
   const auth: ServerProvider["auth"] =
     provider.driver === "opencode"
-      ? input.model?.executionAuth ?? { status: "unknown" }
+      ? (input.model?.executionAuth ?? { status: "unknown" })
       : provider.auth;
   const method = (auth.type ?? "").toLowerCase();
   const interactive = origin === "interactive";
-  const api = ["api_key", "api-key", "apikey", "api_key_helper", "bedrock", "amazonbedrock", "vertex", "foundry", "local"].includes(method);
+  const api = [
+    "api_key",
+    "api-key",
+    "apikey",
+    "api_key_helper",
+    "bedrock",
+    "amazonbedrock",
+    "vertex",
+    "foundry",
+    "local",
+  ].includes(method);
 
   if (provider.driver === "opencode" && !interactive) {
     if (auth.status === "authenticated" && ["api_key", "local"].includes(method)) {
@@ -32,11 +42,23 @@ export function providerExecutionDenial(input: {
   }
 
   if (provider.driver === "claudeAgent") {
-    if (["claude.ai", "oauth", "oauth_token", "subscription", "pro", "max", "team", "enterprise"].includes(method)) {
+    if (
+      [
+        "claude.ai",
+        "oauth",
+        "oauth_token",
+        "subscription",
+        "pro",
+        "max",
+        "team",
+        "enterprise",
+      ].includes(method)
+    ) {
       return "The embedded Claude Agent SDK requires supported API or cloud authentication. Claude.ai subscription routing is not enabled by the automation toggle. Configure API/cloud billing explicitly, or use the native Claude Code terminal.";
     }
     // Native status and SDK account information remain authoritative at the adapter.
-    return auth.status === "authenticated" && (api || method === "customendpoint" || method === "third_party")
+    return auth.status === "authenticated" &&
+      (api || method === "customendpoint" || method === "third_party")
       ? undefined
       : "The embedded Claude Agent SDK requires verified API or cloud authentication. Refresh the selected provider's authentication before retrying; an unknown route cannot be relaxed.";
   }
@@ -45,7 +67,10 @@ export function providerExecutionDenial(input: {
     if (method === "oauth-personal") {
       return "Antigravity consumer OAuth cannot run external delegation, application-driven background work, or replayed history. Use a direct native ACP session or explicitly configure a supported API/cloud authentication path.";
     }
-    if (auth.status !== "authenticated" || !["gemini-api-key", "agent-platform", "oauth-business"].includes(method)) {
+    if (
+      auth.status !== "authenticated" ||
+      !["gemini-api-key", "agent-platform", "oauth-business"].includes(method)
+    ) {
       return "Antigravity automation requires a verified effective authentication method. Cached or terminal login and the presence of an API key do not establish API billing. Select and authenticate a supported API/cloud path explicitly.";
     }
     if (method === "oauth-business" && input.relaxed !== true) {
@@ -56,7 +81,12 @@ export function providerExecutionDenial(input: {
 
   if (auth.subscriptionSharing === true) {
     if (interactive) return undefined;
-    if (origin === "helper" && input.helperConsent === true && auth.status === "authenticated" && auth.executionIdentity) {
+    if (
+      origin === "helper" &&
+      input.helperConsent === true &&
+      auth.status === "authenticated" &&
+      auth.executionIdentity
+    ) {
       return undefined;
     }
     return "Managed Sign in with ChatGPT permits owner interaction and explicitly enabled AI text helpers. This execution path has no applicable owner/account-bound background consent, or would expose plan usage to another tool. Use native Codex under its applicable terms or explicitly select independent API billing. Relaxing automation restrictions is not consent.";
@@ -70,7 +100,8 @@ export function providerExecutionDenial(input: {
     (provider.driver === "codex" && method === "chatgpt") ||
     (provider.driver === "cursor" && method === "browser") ||
     (provider.driver === "grok" && method === "cached_token") ||
-    (provider.driver === "kiro" && ["builderid", "iamidentitycenter", "socialgithub", "socialgoogle"].includes(method));
+    (provider.driver === "kiro" &&
+      ["builderid", "iamidentitycenter", "socialgithub", "socialgoogle"].includes(method));
   if (api || native) return undefined;
   if (input.relaxed === true) return undefined;
   return "This provider's automation permissions are not established for the current authentication path. Review the provider and downstream account terms before explicitly relaxing this provider's precautionary restriction, or select a verified API/local path.";

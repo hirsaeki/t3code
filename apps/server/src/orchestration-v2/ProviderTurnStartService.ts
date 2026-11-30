@@ -743,12 +743,14 @@ export const layer: Layer.Layer<
         );
         let source = run;
         const visited = new Set<RunId>();
-        const refuseUnknownSource = () => settleStartFailure({
-          signal: "provider-execution-origin",
-          title: "Original request could not be verified",
-          error: new Error("Continuation provenance is incomplete or cyclic."),
-          message: "The original request or its account authorization could not be verified. Send a new request after reviewing the selected provider.",
-        });
+        const refuseUnknownSource = () =>
+          settleStartFailure({
+            signal: "provider-execution-origin",
+            title: "Original request could not be verified",
+            error: new Error("Continuation provenance is incomplete or cyclic."),
+            message:
+              "The original request or its account authorization could not be verified. Send a new request after reviewing the selected provider.",
+          });
         while (true) {
           const sourceId =
             source.restartContinuationOfRunId ??
@@ -760,7 +762,8 @@ export const layer: Layer.Layer<
             return;
           }
           visited.add(sourceId);
-          const previous = runsById.get(sourceId) ??
+          const previous =
+            runsById.get(sourceId) ??
             (yield* projectionStore.getThreadRecords(run.threadId, ["runs"], {
               runIds: [sourceId],
             })).runs.find((candidate) => candidate.id === sourceId);
@@ -783,10 +786,12 @@ export const layer: Layer.Layer<
         }
       }
       const origin = executionOriginForMessage(projection.thread, executionMessage);
-      const executionOrigin = origin === "interactive" &&
+      const executionOrigin =
+        origin === "interactive" &&
         (run.usageLimitContinuationOfRunId !== undefined ||
           (run.restartContinuationOfRunId !== undefined && !manualResume))
-        ? "background" as const : origin;
+          ? ("background" as const)
+          : origin;
       const guestBillingAllowed = (fresh: boolean) =>
         guest === undefined
           ? Effect.succeed(true)
@@ -1058,9 +1063,9 @@ export const layer: Layer.Layer<
           origin: historyReplay ? "history-replay" : executionOrigin,
           binding: executionMessage.context?.executionBinding,
           model: run.modelSelection.model,
-          cwd: resolvedRuntimePolicy.cwd,
+          ...(resolvedRuntimePolicy.cwd === null ? {} : { cwd: resolvedRuntimePolicy.cwd }),
           fresh: true,
-        }) ?? Effect.succeed(undefined);
+        }) ?? Effect.undefined;
       const denied = yield* executionDenied();
       if (denied !== undefined) {
         yield* settleStartFailure({
@@ -2283,7 +2288,9 @@ export const layer: Layer.Layer<
       const startWithHandoffs = Effect.fn("ProviderTurnStartService.startWithHandoffs")(
         function* (turnInput: Parameters<typeof session.startTurn>[0], compact = false) {
           const denied = yield* executionDenied(
-            effectiveHandoffs.length > 0 || retryHandoff.handoffs.length > 0 || sideChatHandoff !== undefined,
+            effectiveHandoffs.length > 0 ||
+              retryHandoff.handoffs.length > 0 ||
+              sideChatHandoff !== undefined,
           );
           if (denied !== undefined) {
             return yield* new ProviderAdapter.ProviderAdapterTurnStartError({
@@ -2441,7 +2448,9 @@ export const layer: Layer.Layer<
         ),
       );
       const deliverySession =
-        carriesPendingContext || guest !== undefined || providerAdapters.executionDenial !== undefined
+        carriesPendingContext ||
+        guest !== undefined ||
+        providerAdapters.executionDenial !== undefined
           ? makeDeliverySession(session, startWithHandoffs)
           : session;
       return runExecution.startRootRun({

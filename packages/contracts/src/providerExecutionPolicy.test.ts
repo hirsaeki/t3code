@@ -71,13 +71,22 @@ const cases: ReadonlyArray<PolicyCase> = [
     allowed: "relaxed",
   },
   ...(
-    ["claude.ai", "oauth", "oauth_token", "subscription", "pro", "max", "team", "enterprise"] as const
+    [
+      "claude.ai",
+      "oauth",
+      "oauth_token",
+      "subscription",
+      "pro",
+      "max",
+      "team",
+      "enterprise",
+    ] as const
   ).map((type) => ({
-      name: `embedded Claude ${type} restriction also applies to direct prompts`,
-      provider: provider("claudeAgent", type),
-      origin: "interactive" as const,
-      allowed: false,
-    })),
+    name: `embedded Claude ${type} restriction also applies to direct prompts`,
+    provider: provider("claudeAgent", type),
+    origin: "interactive" as const,
+    allowed: false,
+  })),
   ...([undefined, "unknown"] as const).map((type) => ({
     name: `embedded Claude ${type ?? "missing"} billing cannot be relaxed`,
     provider: provider("claudeAgent", type),

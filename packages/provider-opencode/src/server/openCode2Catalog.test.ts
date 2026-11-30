@@ -115,49 +115,53 @@ describe("loadOpenCode2Catalog", () => {
     }),
   );
 
-  it.effect("preserves an explicit API endpoint only after excluding active credential overrides", () =>
-    Effect.gen(function* () {
-      const models = yield* readCatalog({
-        "/api/model": MODELS_BODY,
-        "/api/provider": PROVIDERS_BODY,
-        "/api/integration": integrationBody([]),
-      });
-      assert.deepStrictEqual(models[0]?.executionAuth, {
-        status: "authenticated",
-        type: "api_key",
-      });
-      const unknown = yield* readCatalog({
-        "/api/model": MODELS_BODY,
-        "/api/provider": PROVIDERS_BODY,
-      });
-      assert.deepStrictEqual(unknown[0]?.executionAuth, { status: "unknown" });
-    }),
+  it.effect(
+    "preserves an explicit API endpoint only after excluding active credential overrides",
+    () =>
+      Effect.gen(function* () {
+        const models = yield* readCatalog({
+          "/api/model": MODELS_BODY,
+          "/api/provider": PROVIDERS_BODY,
+          "/api/integration": integrationBody([]),
+        });
+        assert.deepStrictEqual(models[0]?.executionAuth, {
+          status: "authenticated",
+          type: "api_key",
+        });
+        const unknown = yield* readCatalog({
+          "/api/model": MODELS_BODY,
+          "/api/provider": PROVIDERS_BODY,
+        });
+        assert.deepStrictEqual(unknown[0]?.executionAuth, { status: "unknown" });
+      }),
   );
 
-  it.effect("recognizes a known local model endpoint without treating the OpenCode transport as local inference", () =>
-    Effect.gen(function* () {
-      const models = yield* readCatalog({
-        "/api/model": MODELS_BODY.replaceAll("opencode-go", "lmstudio").replaceAll(
-          "sk-demo-not-real",
-          "",
-        ),
-        "/api/provider": PROVIDERS_BODY.replaceAll("opencode-go", "lmstudio").replaceAll(
-          "sk-demo-not-real",
-          "",
-        ),
-        "/api/integration": integrationBody([]),
-      });
-      assert.deepStrictEqual(models[0]?.executionAuth, {
-        status: "authenticated",
-        type: "local",
-      });
-      const transportOnly = yield* readCatalog({
-        "/api/model": MODELS_BODY.replaceAll("sk-demo-not-real", ""),
-        "/api/provider": PROVIDERS_BODY.replaceAll("sk-demo-not-real", ""),
-        "/api/integration": integrationBody([]),
-      });
-      assert.deepStrictEqual(transportOnly[0]?.executionAuth, { status: "unknown" });
-    }),
+  it.effect(
+    "recognizes a known local model endpoint without treating the OpenCode transport as local inference",
+    () =>
+      Effect.gen(function* () {
+        const models = yield* readCatalog({
+          "/api/model": MODELS_BODY.replaceAll("opencode-go", "lmstudio").replaceAll(
+            "sk-demo-not-real",
+            "",
+          ),
+          "/api/provider": PROVIDERS_BODY.replaceAll("opencode-go", "lmstudio").replaceAll(
+            "sk-demo-not-real",
+            "",
+          ),
+          "/api/integration": integrationBody([]),
+        });
+        assert.deepStrictEqual(models[0]?.executionAuth, {
+          status: "authenticated",
+          type: "local",
+        });
+        const transportOnly = yield* readCatalog({
+          "/api/model": MODELS_BODY.replaceAll("sk-demo-not-real", ""),
+          "/api/provider": PROVIDERS_BODY.replaceAll("sk-demo-not-real", ""),
+          "/api/integration": integrationBody([]),
+        });
+        assert.deepStrictEqual(transportOnly[0]?.executionAuth, { status: "unknown" });
+      }),
   );
 
   it.effect("keeps unsupported wrappers and variant-specific routes unknown", () =>

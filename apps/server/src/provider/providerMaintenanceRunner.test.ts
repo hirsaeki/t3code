@@ -84,7 +84,7 @@ const baseProvider: ServerProvider = {
   installed: true,
   version: "0.0.0",
   status: "ready",
-  auth: { status: "authenticated" },
+  auth: { status: "authenticated", type: "chatgpt" },
   checkedAt: "2026-04-10T00:00:00.000Z",
   models: [],
   slashCommands: [],
@@ -1029,7 +1029,10 @@ describe("providerMaintenanceRunner", () => {
         continuationIdentity: { driverKind: CODEX_DRIVER, continuationKey: CODEX_INSTANCE_ID },
         displayName: undefined,
         enabled: true,
-        snapshot: { getSnapshot: Effect.succeed(baseProvider) } as ProviderInstance["snapshot"],
+        snapshot: {
+          getSnapshot: Effect.succeed(baseProvider),
+          refresh: Effect.succeed(baseProvider),
+        } as ProviderInstance["snapshot"],
         orchestrationAdapter: {} as ProviderInstance["orchestrationAdapter"],
         textGeneration: TextGeneration.TextGeneration.of({
           generateCommitMessage: () => Effect.die("unused"),

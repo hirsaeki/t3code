@@ -141,28 +141,31 @@ const reviewGuideInput = {
 it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
   it.effect.each(["claude.ai", "oauth_token", "unknown"])(
     "does not invoke helper inference with %s authentication",
-    (authMethod) => Effect.gen(function* () {
-      const fs = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const dir = yield* fs.makeTempDirectoryScoped();
-      const inferenceLog = path.join(dir, "inference.log");
-      yield* withFakeClaudeEnv({ output: "{}", authMethod, inferenceLog }, (textGeneration) =>
-        Effect.gen(function* () {
-          const error = yield* textGeneration.generateThreadTitle({
-            cwd: process.cwd(),
-            message: "Name this thread",
-            modelSelection: {
-              instanceId: ProviderInstanceId.make("claudeAgent"),
-              model: SYNTHETIC_CLAUDE_STANDARD_MODEL,
-            },
-          }).pipe(Effect.flip);
-          expect(error.detail).toContain(
-            authMethod === "unknown" ? "could not be verified" : "subscription credentials",
-          );
-        }),
-      );
-      expect(yield* fs.exists(inferenceLog)).toBe(false);
-    }),
+    (authMethod) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped();
+        const inferenceLog = path.join(dir, "inference.log");
+        yield* withFakeClaudeEnv({ output: "{}", authMethod, inferenceLog }, (textGeneration) =>
+          Effect.gen(function* () {
+            const error = yield* textGeneration
+              .generateThreadTitle({
+                cwd: process.cwd(),
+                message: "Name this thread",
+                modelSelection: {
+                  instanceId: ProviderInstanceId.make("claudeAgent"),
+                  model: SYNTHETIC_CLAUDE_STANDARD_MODEL,
+                },
+              })
+              .pipe(Effect.flip);
+            expect(error.detail).toContain(
+              authMethod === "unknown" ? "could not be verified" : "subscription credentials",
+            );
+          }),
+        );
+        expect(yield* fs.exists(inferenceLog)).toBe(false);
+      }),
   );
 
   it.effect("reads a relative settings path for a review guide from the project folder", () =>

@@ -64,7 +64,12 @@ const Account = Schema.Struct({
 });
 const decodeAccount = Schema.decodeUnknownEffect(Account);
 const API_KEY_SOURCES = new Set(["ANTHROPIC_API_KEY", "apiKeyHelper", "/login managed key"]);
-const API_TOKEN_SOURCES = new Set(["apiKey", "api_key", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"]);
+const API_TOKEN_SOURCES = new Set([
+  "apiKey",
+  "api_key",
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+]);
 
 export class ClaudeExecutionAuth extends Context.Service<
   ClaudeExecutionAuth,
@@ -85,103 +90,107 @@ export const make = Effect.fn("ClaudeExecutionAuth.make")(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   const { restrictPrivatePath, writePrivateFile } = yield* makePrivateFiles();
 
-  const check = Effect.fn("ClaudeExecutionAuth.check")(function* (
-    input: ClaudeExecutionAuthInput,
-  ) {
-    // The adapter supplies the resolved binary; never inspect another CLI or infer billing from env.
-    const binaryPath = input.pathToClaudeCodeExecutable;
-    if (binaryPath === undefined) return yield* new ClaudeExecutionAuthError({ reason: "unknown" });
-    let settingsPath = typeof input.settings === "string" ? input.settings : undefined;
-    if (typeof input.settings === "object") {
-      const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-auth-" });
-      yield* restrictPrivatePath(directory, "directory");
-      settingsPath = path.join(directory, "settings.json");
-      const serialized = yield* encodeSettings(input.settings);
-      yield* writePrivateFile(settingsPath, new TextEncoder().encode(serialized));
-    }
-    const settingSources = input.settingSources?.join(",") ?? input.extraArgs?.["setting-sources"];
-    const args = [
-      "auth",
-      "status",
-      ...(settingsPath === undefined ? [] : ["--settings", settingsPath]),
-      ...(typeof settingSources === "string" ? ["--setting-sources", settingSources] : []),
-    ];
-    const script = /\.(?:js|cjs|mjs)$/.test(binaryPath);
-    const command = yield* resolveSpawnCommand(
-      script ? (input.executable ?? "node") : binaryPath,
-      [...(input.executableArgs ?? []), ...(script ? [binaryPath] : []), ...args],
-      { ...(input.env === undefined ? {} : { env: input.env }), extendEnv: false },
-    );
-    const result = yield* spawnAndCollect(
-      binaryPath,
-      ChildProcess.make(command.command, command.args, {
-        ...(input.env === undefined ? {} : { env: input.env }),
-        extendEnv: false,
-        ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
-        shell: command.shell,
-        stdin: "ignore",
-      }),
-      { maxStdoutBytes: 16 * 1024 },
-    ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
-    const status = yield* decodeAuthStatus(result.stdout);
-    if (!status.loggedIn || status.authMethod === "none") {
-      return yield* new ClaudeExecutionAuthError({ reason: "unauthenticated" });
-    }
-    if (status.authMethod === "claude.ai" || status.authMethod === "oauth_token") {
-      return yield* new ClaudeExecutionAuthError({ reason: "subscription" });
-    }
-    if (
-      result.code !== 0 ||
-      !(
-        status.authMethod === "api_key" ||
-        status.authMethod === "api_key_helper" ||
-        (status.authMethod === "third_party" && CLOUD_PROVIDERS.has(status.apiProvider ?? ""))
-      )
-    ) {
-      return yield* new ClaudeExecutionAuthError({ reason: "unknown" });
-    }
-    return status.authMethod === "third_party" ? "cloud" as const : "api" as const;
-  },
-  Effect.scoped,
-  Effect.timeout("20 seconds"),
-  Effect.catch((error) =>
-    Effect.fail(
+  const check = Effect.fn("ClaudeExecutionAuth.check")(
+    function* (input: ClaudeExecutionAuthInput) {
+      // The adapter supplies the resolved binary; never inspect another CLI or infer billing from env.
+      const binaryPath = input.pathToClaudeCodeExecutable;
+      if (binaryPath === undefined)
+        return yield* new ClaudeExecutionAuthError({ reason: "unknown" });
+      let settingsPath = typeof input.settings === "string" ? input.settings : undefined;
+      if (typeof input.settings === "object") {
+        const directory = yield* fileSystem.makeTempDirectoryScoped({ prefix: "t3-claude-auth-" });
+        yield* restrictPrivatePath(directory, "directory");
+        settingsPath = path.join(directory, "settings.json");
+        const serialized = yield* encodeSettings(input.settings);
+        yield* writePrivateFile(settingsPath, new TextEncoder().encode(serialized));
+      }
+      const settingSources =
+        input.settingSources?.join(",") ?? input.extraArgs?.["setting-sources"];
+      const args = [
+        "auth",
+        "status",
+        ...(settingsPath === undefined ? [] : ["--settings", settingsPath]),
+        ...(typeof settingSources === "string" ? ["--setting-sources", settingSources] : []),
+      ];
+      const script = /\.(?:js|cjs|mjs)$/.test(binaryPath);
+      const command = yield* resolveSpawnCommand(
+        script ? (input.executable ?? "node") : binaryPath,
+        [...(input.executableArgs ?? []), ...(script ? [binaryPath] : []), ...args],
+        { ...(input.env === undefined ? {} : { env: input.env }), extendEnv: false },
+      );
+      const result = yield* spawnAndCollect(
+        binaryPath,
+        ChildProcess.make(command.command, command.args, {
+          ...(input.env === undefined ? {} : { env: input.env }),
+          extendEnv: false,
+          ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
+          shell: command.shell,
+          stdin: "ignore",
+        }),
+        { maxStdoutBytes: 16 * 1024 },
+      ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner));
+      const status = yield* decodeAuthStatus(result.stdout);
+      if (!status.loggedIn || status.authMethod === "none") {
+        return yield* new ClaudeExecutionAuthError({ reason: "unauthenticated" });
+      }
+      if (status.authMethod === "claude.ai" || status.authMethod === "oauth_token") {
+        return yield* new ClaudeExecutionAuthError({ reason: "subscription" });
+      }
+      if (
+        result.code !== 0 ||
+        !(
+          status.authMethod === "api_key" ||
+          status.authMethod === "api_key_helper" ||
+          (status.authMethod === "third_party" && CLOUD_PROVIDERS.has(status.apiProvider ?? ""))
+        )
+      ) {
+        return yield* new ClaudeExecutionAuthError({ reason: "unknown" });
+      }
+      return status.authMethod === "third_party" ? ("cloud" as const) : ("api" as const);
+    },
+    Effect.scoped,
+    Effect.timeout("20 seconds"),
+    Effect.mapError((error) =>
       Schema.is(ClaudeExecutionAuthError)(error)
         ? error
         : new ClaudeExecutionAuthError({ reason: "unknown" }),
     ),
-  ));
+  );
 
-  const checkRuntime = Effect.fn("ClaudeExecutionAuth.checkRuntime")(function* (
-    route: ClaudeExecutionAuthRoute,
-    readAccount: () => Promise<unknown>,
-  ) {
-    const account = yield* Effect.tryPromise(readAccount).pipe(Effect.flatMap(decodeAccount));
-    // AccountInfo does not guarantee a backend field. A freshly verified cloud route is
-    // authoritative; API-key source "none" also represents supported cloud authentication.
-    if (route === "cloud" &&
-        (account.apiProvider === undefined || CLOUD_PROVIDERS.has(account.apiProvider))) return;
-    // An OAuth token takes precedence over a coexisting API key on the first-party route.
-    if (/oauth|claude\.ai/i.test(account.tokenSource ?? "")) {
-      return yield* new ClaudeExecutionAuthError({ reason: "subscription" });
-    }
-    if (route === "cloud" || CLOUD_PROVIDERS.has(account.apiProvider ?? "")) {
+  const checkRuntime = Effect.fn("ClaudeExecutionAuth.checkRuntime")(
+    function* (route: ClaudeExecutionAuthRoute, readAccount: () => Promise<unknown>) {
+      const account = yield* Effect.tryPromise({
+        try: readAccount,
+        catch: () => new ClaudeExecutionAuthError({ reason: "unknown" }),
+      }).pipe(Effect.flatMap(decodeAccount));
+      // AccountInfo does not guarantee a backend field. A freshly verified cloud route is
+      // authoritative; API-key source "none" also represents supported cloud authentication.
+      if (
+        route === "cloud" &&
+        (account.apiProvider === undefined || CLOUD_PROVIDERS.has(account.apiProvider))
+      )
+        return;
+      // An OAuth token takes precedence over a coexisting API key on the first-party route.
+      if (/oauth|claude\.ai/i.test(account.tokenSource ?? "")) {
+        return yield* new ClaudeExecutionAuthError({ reason: "subscription" });
+      }
+      if (route === "cloud" || CLOUD_PROVIDERS.has(account.apiProvider ?? "")) {
+        return yield* new ClaudeExecutionAuthError({ reason: "unknown" });
+      }
+      if (
+        API_KEY_SOURCES.has(account.apiKeySource ?? "") ||
+        API_TOKEN_SOURCES.has(account.tokenSource ?? "")
+      )
+        return;
       return yield* new ClaudeExecutionAuthError({ reason: "unknown" });
-    }
-    if (
-      API_KEY_SOURCES.has(account.apiKeySource ?? "") ||
-      API_TOKEN_SOURCES.has(account.tokenSource ?? "")
-    ) return;
-    return yield* new ClaudeExecutionAuthError({ reason: "unknown" });
-  },
-  Effect.timeout("20 seconds"),
-  Effect.catch((error) =>
-    Effect.fail(
+    },
+    Effect.timeout("20 seconds"),
+    Effect.mapError((error) =>
       Schema.is(ClaudeExecutionAuthError)(error)
         ? error
         : new ClaudeExecutionAuthError({ reason: "unknown" }),
     ),
-  ));
+  );
 
   return ClaudeExecutionAuth.of({ check, checkRuntime });
 });

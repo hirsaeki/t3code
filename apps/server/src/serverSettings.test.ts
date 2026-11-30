@@ -166,15 +166,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       };
       assert.isFalse((yield* service.updateProviderInstance(mutation)).helperTextGenerationEnabled);
       assert.isTrue(
-        (
-          yield* service.updateProviderInstance(mutation, {
-            helperTextGenerationEnabled: true,
-          })
-        ).helperTextGenerationEnabled,
+        (yield* service.updateProviderInstance(mutation, {
+          helperTextGenerationEnabled: true,
+        })).helperTextGenerationEnabled,
       );
       const config = yield* ServerConfig.ServerConfig;
       const fs = yield* FileSystem.FileSystem;
-      const persisted = yield* decodeServerSettingsJson(yield* fs.readFileString(config.settingsPath));
+      const persisted = yield* decodeServerSettingsJson(
+        yield* fs.readFileString(config.settingsPath),
+      );
       assert.isTrue(persisted.helperTextGenerationEnabled);
     }).pipe(Effect.provide(layerServerSettings())),
   );
@@ -185,9 +185,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings"
       const config = yield* ServerConfig.ServerConfig;
       const fs = yield* FileSystem.FileSystem;
       assert.deepEqual((yield* service.getSettings).providerAutomationRelaxed, {});
-      yield* service.updateSettings({ providerAutomationRelaxed: { antigravity: true } });
-      yield* service.updateSettings({ providerAutomationRelaxed: { codex: true } });
-      yield* service.updateSettings({ providerAutomationRelaxed: { antigravity: false } });
+      yield* service.updateSettings({
+        providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: true },
+      });
+      yield* service.updateSettings({
+        providerAutomationRelaxed: { [ProviderDriverKind.make("codex")]: true },
+      });
+      yield* service.updateSettings({
+        providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: false },
+      });
       const saved = yield* decodeServerSettingsJson(yield* fs.readFileString(config.settingsPath));
       assert.deepEqual(saved.providerAutomationRelaxed, { antigravity: false, codex: true });
       assert.deepEqual(
@@ -2533,11 +2539,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         const fs = yield* FileSystem.FileSystem;
         yield* fs.writeFileString(
           config.settingsPath,
-          JSON.stringify({ providerAutomationRelaxed: { antigravity: true } }),
+          JSON.stringify({
+            providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: true },
+          }),
         );
         assert.deepEqual((yield* service.getSettings).providerAutomationRelaxed, {});
         const denied = yield* service
-          .updateSettings({ providerAutomationRelaxed: { antigravity: true } })
+          .updateSettings({
+            providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: true },
+          })
           .pipe(Effect.flip);
         assert.equal(denied.operation, "write-managed-setting");
         assert.equal(denied.managedSetting, "providerAutomationRelaxed");

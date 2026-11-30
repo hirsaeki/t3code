@@ -1290,7 +1290,7 @@ function makeLocalCommandHarness(input: {
   >(() => Effect.succeed(input.guestExecutionAllowed === true));
   const executionDenial = vi.fn<
     NonNullable<ProviderAdapterRegistry.ProviderAdapterRegistryV2["Service"]["executionDenial"]>
-  >(input.executionDenial ?? (() => Effect.succeed(undefined)));
+  >(input.executionDenial ?? (() => Effect.undefined));
   const writeIfRunCurrent = vi.fn<EventSink.EventSinkV2["Service"]["writeIfRunCurrent"]>(
     ({ events: incoming, activeAttemptId, expectedStatus }) =>
       "writeFailure" in input
@@ -1326,13 +1326,24 @@ function makeLocalCommandHarness(input: {
   const createWorktree = vi.fn<GitWorkflow.GitWorkflowService["Service"]["createWorktree"]>(() =>
     Effect.succeed({} as never),
   );
-  const getThreadRecords = vi.fn<ProjectionStore.ProjectionStoreV2Shape["getThreadRecords"]>((id, collections, filter) =>
-    Effect.succeed(id === parentThreadId ? parentRecords :
-      input.manualContinuation && !input.missingContinuationSource &&
-      collections.includes("runs") && filter?.runIds?.includes(RunId.make("stopped-run")) &&
-      !projection.runs.some((candidate) => candidate.id === "stopped-run")
-        ? { ...projection, runs: [{ ...run, id: RunId.make("stopped-run"), manualContinuationOfRunId: undefined }] }
-        : projection),
+  const getThreadRecords = vi.fn<ProjectionStore.ProjectionStoreV2Shape["getThreadRecords"]>(
+    (id, collections, filter) =>
+      Effect.succeed(
+        id === parentThreadId
+          ? parentRecords
+          : input.manualContinuation &&
+              !input.missingContinuationSource &&
+              collections.some((collection) => collection === "runs") &&
+              filter?.runIds?.includes(RunId.make("stopped-run")) &&
+              !projection.runs.some((candidate) => candidate.id === "stopped-run")
+            ? {
+                ...projection,
+                runs: [
+                  { ...run, id: RunId.make("stopped-run"), manualContinuationOfRunId: undefined },
+                ],
+              }
+            : projection,
+      ),
   );
   const prepareProviderHandoff = vi.fn<
     ContextHandoffService.ContextHandoffServiceV2["Service"]["prepareProviderHandoff"]
@@ -3686,13 +3697,16 @@ effectIt.effect("rechecks current policy before sending an owner prompt after op
     expect(harness.startRootRun).toHaveBeenCalledTimes(1);
     expect(harness.startTurn).not.toHaveBeenCalled();
     expect(harness.executionDenial.mock.calls).toEqual([
-      ...Array.from({ length: 2 }, () => [harness.newInstanceId, {
-        origin: "interactive",
-        binding: undefined,
-        model: "gpt-5.4",
-        cwd: "/tmp/native-account-command",
-        fresh: true,
-      }]),
+      ...Array.from({ length: 2 }, () => [
+        harness.newInstanceId,
+        {
+          origin: "interactive",
+          binding: undefined,
+          model: "gpt-5.4",
+          cwd: "/tmp/native-account-command",
+          fresh: true,
+        },
+      ]),
     ]);
   }),
 );
@@ -3704,7 +3718,9 @@ effectIt.effect("denies portable history replay before injecting or sending the 
       sideChat: { contextRun: "current" },
       injectHistory: true,
       executionDenial: (_instanceId, input) =>
-        Effect.succeed(input.origin === "history-replay" ? "History replay is restricted." : undefined),
+        Effect.succeed(
+          input.origin === "history-replay" ? "History replay is restricted." : undefined,
+        ),
     });
 
     yield* harness.start;
@@ -3716,7 +3732,9 @@ effectIt.effect("denies portable history replay before injecting or sending the 
     ]);
     expect(harness.injectHistory).not.toHaveBeenCalled();
     expect(harness.startTurn).not.toHaveBeenCalled();
-    expect(harness.projection().contextHandoffs.every((handoff) => handoff.delivery === undefined)).toBe(true);
+    expect(
+      harness.projection().contextHandoffs.every((handoff) => handoff.delivery === undefined),
+    ).toBe(true);
   }),
 );
 
@@ -3792,27 +3810,36 @@ effectIt.effect("loads continuation provenance omitted from the bounded projecti
       manualContinuationOfRunId: undefined,
     };
     const binding = { instanceId: harness.newInstanceId, identity: "original-delegated-account" };
-    harness.getThreadRecords.mockImplementation((_threadId, collections) => Effect.succeed({
-      ...projection,
-      runs: collections.includes("runs") ? [originalRun] : [],
-      messages: collections.includes("messages") ? [{
-        ...projection.messages[0]!,
-        id: originalMessageId,
-        runId: originalRun.id,
-        createdBy: "agent",
-        creationSource: "mcp",
-        context: { version: 1, records: [], executionBinding: binding },
-      }] : [],
-    }));
+    harness.getThreadRecords.mockImplementation((_threadId, collections) =>
+      Effect.succeed({
+        ...projection,
+        runs: collections.includes("runs") ? [originalRun] : [],
+        messages: collections.includes("messages")
+          ? [
+              {
+                ...projection.messages[0]!,
+                id: originalMessageId,
+                runId: originalRun.id,
+                createdBy: "agent",
+                creationSource: "mcp",
+                context: { version: 1, records: [], executionBinding: binding },
+              },
+            ]
+          : [],
+      }),
+    );
 
     yield* harness.start;
 
     expect(harness.open).not.toHaveBeenCalled();
-    expect(harness.executionDenial).toHaveBeenCalledWith(harness.newInstanceId, expect.objectContaining({
-      origin: "delegation",
-      binding,
-      fresh: true,
-    }));
+    expect(harness.executionDenial).toHaveBeenCalledWith(
+      harness.newInstanceId,
+      expect.objectContaining({
+        origin: "delegation",
+        binding,
+        fresh: true,
+      }),
+    );
   }),
 );
 
@@ -3827,9 +3854,11 @@ effectIt.effect("refuses a continuation whose original request cannot be found",
     expect(harness.open).not.toHaveBeenCalled();
     expect(harness.executionDenial).not.toHaveBeenCalled();
     expect(harness.projection().runs.at(-1)?.status).toBe("failed");
-    expect(harness.projection().turnItems).toEqual(expect.arrayContaining([
-      expect.objectContaining({ title: "Original request could not be verified" }),
-    ]));
+    expect(harness.projection().turnItems).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ title: "Original request could not be verified" }),
+      ]),
+    );
   }),
 );
 

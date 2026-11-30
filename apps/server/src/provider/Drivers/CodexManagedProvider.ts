@@ -192,7 +192,8 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
                 models: [],
                 auth: {
                   status:
-                    Option.isSome(current) && current.value.scopes.includes("chatgpt.tokens.use.direct")
+                    Option.isSome(current) &&
+                    current.value.scopes.includes("chatgpt.tokens.use.direct")
                       ? ("authenticated" as const)
                       : ("unauthenticated" as const),
                   label: "ChatGPT",
@@ -208,10 +209,12 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
                     ? { email: current.value.email.trim() }
                     : {}),
                 },
-                ...(Option.isSome(current) && current.value.scopes.includes("chatgpt.tokens.use.direct")
+                ...(Option.isSome(current) &&
+                current.value.scopes.includes("chatgpt.tokens.use.direct")
                   ? { usageLimits }
                   : {}),
-                message: "Could not check Codex right now. Retry, or reconnect in provider settings.",
+                message:
+                  "Could not check Codex right now. Retry, or reconnect in provider settings.",
               };
             }),
           ),

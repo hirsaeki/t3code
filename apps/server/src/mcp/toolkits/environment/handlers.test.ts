@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
+  ProviderDriverKind,
   ProviderInstanceId,
   ThreadId,
   type OrchestrationV2ThreadShell,
@@ -101,7 +102,7 @@ it("keeps human-only controls out of the preferences agents read and write", () 
     EnvironmentHandlers.preferences({
       ...DEFAULT_SERVER_SETTINGS,
       agentFeedback: { mode: "auto" },
-      providerAutomationRelaxed: { antigravity: true },
+      providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: true },
     }),
   ).not.toHaveProperty("agentFeedback");
   expect(

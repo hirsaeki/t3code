@@ -5,10 +5,12 @@ const argv = process.argv.slice(2);
 const args = argv.join(" ");
 
 if (argv[0] === "auth" && argv[1] === "status") {
-  process.stdout.write(JSON.stringify({
-    loggedIn: true,
-    authMethod: process.env.T3_FAKE_CLAUDE_AUTH_METHOD ?? "api_key",
-  }));
+  process.stdout.write(
+    JSON.stringify({
+      loggedIn: true,
+      authMethod: process.env.T3_FAKE_CLAUDE_AUTH_METHOD ?? "api_key",
+    }),
+  );
   process.exit(0);
 }
 if (process.env.T3_FAKE_CLAUDE_INFERENCE_LOG) {

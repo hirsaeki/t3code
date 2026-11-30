@@ -1335,30 +1335,32 @@ it.effect("keeps cached model names without reusing authentication after a refre
   }),
 );
 
-it.effect("publishes changed authentication when an integration changes without changing models", () =>
-  Effect.gen(function* () {
-    let listed: ReadonlyArray<OpenCode2Model> = [
-      { ...model("same-model"), executionAuth: { status: "authenticated", type: "api_key" } },
-    ];
-    const events = yield* Queue.unbounded<{ readonly type: string }>();
-    const watch = yield* makeOpenCode2CatalogWatch();
-    const seen: Array<ReadonlyArray<OpenCode2Model> | undefined> = [];
-    yield* Stream.runForEach(watch.changes, (catalog) =>
-      Effect.sync(() => seen.push(catalog)),
-    ).pipe(Effect.forkScoped);
-    yield* watch.follow(
-      "server",
-      Effect.succeed(Stream.fromQueue(events)),
-      Effect.sync(() => listed),
-    );
-    yield* TestClock.adjust("1 second");
-    listed = [
-      { ...model("same-model"), executionAuth: { status: "authenticated", type: "oauth" } },
-    ];
-    yield* Queue.offer(events, { type: "integration.updated" });
-    yield* TestClock.adjust("1 second");
-    NodeAssert.deepEqual(seen.at(-1), listed);
-  }),
+it.effect(
+  "publishes changed authentication when an integration changes without changing models",
+  () =>
+    Effect.gen(function* () {
+      let listed: ReadonlyArray<OpenCode2Model> = [
+        { ...model("same-model"), executionAuth: { status: "authenticated", type: "api_key" } },
+      ];
+      const events = yield* Queue.unbounded<{ readonly type: string }>();
+      const watch = yield* makeOpenCode2CatalogWatch();
+      const seen: Array<ReadonlyArray<OpenCode2Model> | undefined> = [];
+      yield* Stream.runForEach(watch.changes, (catalog) =>
+        Effect.sync(() => seen.push(catalog)),
+      ).pipe(Effect.forkScoped);
+      yield* watch.follow(
+        "server",
+        Effect.succeed(Stream.fromQueue(events)),
+        Effect.sync(() => listed),
+      );
+      yield* TestClock.adjust("1 second");
+      listed = [
+        { ...model("same-model"), executionAuth: { status: "authenticated", type: "oauth" } },
+      ];
+      yield* Queue.offer(events, { type: "integration.updated" });
+      yield* TestClock.adjust("1 second");
+      NodeAssert.deepEqual(seen.at(-1), listed);
+    }),
 );
 
 it.effect("publishes the catalog OpenCode lists after its startup snapshot had settled", () =>

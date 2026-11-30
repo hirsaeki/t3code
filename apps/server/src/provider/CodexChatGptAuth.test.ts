@@ -10,7 +10,7 @@ import * as NodeCrypto from "node:crypto";
 import * as NodePlatformCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -1645,77 +1645,107 @@ it.effect("telemetry failures do not fail a verified ChatGPT sign-in", () =>
     }),
   ),
 );
-it.effect("a running session renews its bound profile but refuses a replacement sign-in", () =>
-  provision(
-    Effect.gen(function* () {
-      const settings = yield* ServerSettings.ServerSettingsService;
-      const h = yield* makeHarness;
-      yield* h.signIn;
-      yield* h.phase("succeeded");
-      yield* settings.updateSettings({ helperTextGenerationEnabled: true });
-      const profileKey = yield* h.auth.profileKey(Option.getOrThrow(yield* h.auth.read));
-      const first = yield* h.bindProfile(profileKey);
-      const second = yield* h.bindProfile(profileKey);
-      yield* h.seedExpired;
-      const renewed = yield* Effect.all([first.access, second.access], {
-        concurrency: "unbounded",
-      });
-      assert.equal(h.refreshes(), 1);
-      assert.equal(renewed[0].accessToken, "access-1");
-      assert.deepEqual(renewed[0], renewed[1]);
-      assert.equal(yield* h.auth.profileKey(renewed[0]), profileKey);
-      assert.isTrue((yield* settings.getSettings).helperTextGenerationEnabled);
+it.effect.each([
+  "environment",
+  "textGenerationModelSelection",
+  "sourceControlWriterModelSelection",
+  "reviewGuideModelSelection",
+] as const)(
+  "a running session renews its bound profile but refuses a replacement sign-in (%s)",
+  (scope) =>
+    provision(
+      Effect.gen(function* () {
+        const settings = yield* ServerSettings.ServerSettingsService;
+        const h = yield* makeHarness;
+        yield* h.signIn;
+        yield* h.phase("succeeded");
+        yield* settings.updateSettings({ helperTextGenerationEnabled: true });
+        const profileKey = yield* h.auth.profileKey(Option.getOrThrow(yield* h.auth.read));
+        const first = yield* h.bindProfile(profileKey);
+        const second = yield* h.bindProfile(profileKey);
+        yield* h.seedExpired;
+        const renewed = yield* Effect.all([first.access, second.access], {
+          concurrency: "unbounded",
+        });
+        assert.equal(h.refreshes(), 1);
+        assert.equal(renewed[0].accessToken, "access-1");
+        assert.deepEqual(renewed[0], renewed[1]);
+        assert.equal(yield* h.auth.profileKey(renewed[0]), profileKey);
+        assert.isTrue((yield* settings.getSettings).helperTextGenerationEnabled);
 
-      // Reconnecting the same account replaces its sign-in identity, too.
-      yield* h.reconnectProfile("oaiapp_test");
-      yield* h.phase("succeeded");
-      const replacement = Option.getOrThrow(yield* h.auth.read);
-      assert.equal(replacement.clientId, renewed[0].clientId);
-      assert.equal(replacement.subject, renewed[0].subject);
-      assert.notEqual(yield* h.auth.profileKey(replacement), profileKey);
-      assert.isFalse((yield* settings.getSettings).helperTextGenerationEnabled);
-      yield* settings.updateSettings({ helperTextGenerationEnabled: true });
-      yield* h.seedExpired;
-      assert.equal((yield* first.access.pipe(Effect.flip)).operation, "access");
-      assert.equal(h.refreshes(), 1);
-      yield* h.auth.revoke;
-      assert.isFalse((yield* settings.getSettings).helperTextGenerationEnabled);
-      assert.equal((yield* second.access.pipe(Effect.flip)).operation, "access");
-      assert.isTrue(Option.isNone(yield* h.auth.read));
-    }).pipe(
-      Effect.provide(
-        ServerSettings.layerTest({
-          sourceControlWriterModelSelection: { instanceId, model: "synthetic-helper" },
-        }),
+        // Reconnecting the same account replaces its sign-in identity, too.
+        yield* h.reconnectProfile("oaiapp_test");
+        yield* h.phase("succeeded");
+        const replacement = Option.getOrThrow(yield* h.auth.read);
+        assert.equal(replacement.clientId, renewed[0].clientId);
+        assert.equal(replacement.subject, renewed[0].subject);
+        assert.notEqual(yield* h.auth.profileKey(replacement), profileKey);
+        assert.isFalse((yield* settings.getSettings).helperTextGenerationEnabled);
+        yield* settings.updateSettings({ helperTextGenerationEnabled: true });
+        yield* h.seedExpired;
+        assert.equal((yield* first.access.pipe(Effect.flip)).operation, "access");
+        assert.equal(h.refreshes(), 1);
+        yield* h.auth.revoke;
+        assert.isFalse((yield* settings.getSettings).helperTextGenerationEnabled);
+        assert.equal((yield* second.access.pipe(Effect.flip)).operation, "access");
+        assert.isTrue(Option.isNone(yield* h.auth.read));
+      }).pipe(
+        Effect.provide(
+          ServerSettings.layerTest(
+            scope === "environment"
+              ? { sourceControlWriterModelSelection: { instanceId, model: "synthetic-helper" } }
+              : {
+                  projectSettingsOverrides: {
+                    [ProjectId.make("helper-project")]: {
+                      [scope]: { instanceId, model: "synthetic-helper" },
+                    },
+                  },
+                },
+          ),
+        ),
       ),
     ),
-  ),
 );
 
-it.effect("withdraws managed helper consent when renewal removes token-sharing scope", () =>
-  provision(
-    Effect.gen(function* () {
-      const settings = yield* ServerSettings.ServerSettingsService;
-      const h = yield* makeHarness;
-      yield* h.signIn;
-      yield* h.phase("succeeded");
-      yield* settings.updateSettings({ helperTextGenerationEnabled: true });
-      yield* h.seedExpired;
-      h.declineSharing();
-      const error = yield* h.auth.access.pipe(Effect.flip);
-      assert.equal(error.operation, "sharing");
-      assert.isFalse((yield* settings.getSettings).helperTextGenerationEnabled);
-      const saved = Option.getOrThrow(yield* h.auth.read);
-      assert.equal(saved.refreshToken, "refresh-1");
-      assert.notInclude(saved.scopes, "chatgpt.tokens.use.direct");
-    }).pipe(
-      Effect.provide(
-        ServerSettings.layerTest({
-          textGenerationModelSelection: { instanceId, model: "synthetic-helper" },
-        }),
+it.effect.each([
+  "environment",
+  "textGenerationModelSelection",
+  "sourceControlWriterModelSelection",
+  "reviewGuideModelSelection",
+] as const)(
+  "withdraws managed helper consent when renewal removes token-sharing scope (%s)",
+  (scope) =>
+    provision(
+      Effect.gen(function* () {
+        const settings = yield* ServerSettings.ServerSettingsService;
+        const h = yield* makeHarness;
+        yield* h.signIn;
+        yield* h.phase("succeeded");
+        yield* settings.updateSettings({ helperTextGenerationEnabled: true });
+        yield* h.seedExpired;
+        h.declineSharing();
+        const error = yield* h.auth.access.pipe(Effect.flip);
+        assert.equal(error.operation, "sharing");
+        assert.isFalse((yield* settings.getSettings).helperTextGenerationEnabled);
+        const saved = Option.getOrThrow(yield* h.auth.read);
+        assert.equal(saved.refreshToken, "refresh-1");
+        assert.notInclude(saved.scopes, "chatgpt.tokens.use.direct");
+      }).pipe(
+        Effect.provide(
+          ServerSettings.layerTest(
+            scope === "environment"
+              ? { textGenerationModelSelection: { instanceId, model: "synthetic-helper" } }
+              : {
+                  projectSettingsOverrides: {
+                    [ProjectId.make("helper-project")]: {
+                      [scope]: { instanceId, model: "synthetic-helper" },
+                    },
+                  },
+                },
+          ),
+        ),
       ),
     ),
-  ),
 );
 
 it.effect("keeps unrelated helper consent when a managed ChatGPT account signs out", () =>
@@ -1736,6 +1766,14 @@ it.effect("keeps unrelated helper consent when a managed ChatGPT account signs o
           textGenerationModelSelection: {
             instanceId: ProviderInstanceId.make("unrelated-provider"),
             model: "synthetic-helper",
+          },
+          projectSettingsOverrides: {
+            [ProjectId.make("helper-project")]: {
+              reviewGuideModelSelection: {
+                instanceId: ProviderInstanceId.make("unrelated-project-provider"),
+                model: "synthetic-helper",
+              },
+            },
           },
         }),
       ),

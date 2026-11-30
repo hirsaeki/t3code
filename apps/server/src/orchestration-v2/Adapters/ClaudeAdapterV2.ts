@@ -1751,9 +1751,9 @@ export const layerQueryRunner: Layer.Layer<
           [PortScanner.AGENT_THREAD_ENV]: input.threadId,
         },
       };
-      const executionRoute = yield* executionAuth.check(queryOptions).pipe(
-        Effect.mapError((cause) => queryRunnerError(cause, "executionAuth")),
-      );
+      const executionRoute = yield* executionAuth
+        .check(queryOptions)
+        .pipe(Effect.mapError((cause) => queryRunnerError(cause, "executionAuth")));
       // The SDK can prepend a scope wrapper to native binaries; script entries run through node.
       const binaryPath = queryOptions.pathToClaudeCodeExecutable;
       const launch =
@@ -1853,9 +1853,9 @@ export const layerQueryRunner: Layer.Layer<
           Effect.tap((queryRuntime) =>
             restore(
               Effect.gen(function* () {
-                yield* executionAuth.checkRuntime(executionRoute, () => queryRuntime.accountInfo()).pipe(
-                  Effect.mapError((cause) => queryRunnerError(cause, "executionAuth")),
-                );
+                yield* executionAuth
+                  .checkRuntime(executionRoute, () => queryRuntime.accountInfo())
+                  .pipe(Effect.mapError((cause) => queryRunnerError(cause, "executionAuth")));
                 if (mcpServers !== undefined) {
                   const timedOut = (phase: ClaudeMcpRegistrationTimeoutError["phase"]) => () =>
                     Effect.logWarning("orchestration-v2.claude-mcp-registration-timeout", {

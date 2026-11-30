@@ -343,78 +343,102 @@ const executionSnapshot = (
 
 const executionRegistry = (
   instance: ProviderInstance,
-  getSettings: ServerSettings.ServerSettingsService["Service"]["getSettings"] =
-    Effect.succeed(DEFAULT_SERVER_SETTINGS),
-) => Effect.service(ProviderAdapterRegistry.ProviderAdapterRegistryV2).pipe(
-  Effect.provide(ProviderAdapterRegistry.layerFromProviderInstanceRegistry.pipe(
-    Layer.provide(Layer.mergeAll(
-      ModelManifest.layerTest,
-      Layer.mock(ServerSettings.ServerSettingsService)({ getSettings, managedPolicy: undefined }),
-      Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
-        getInstance: () => Effect.succeed(instance),
-      }),
-    )),
-  )),
-);
+  getSettings: ServerSettings.ServerSettingsService["Service"]["getSettings"] = Effect.succeed(
+    DEFAULT_SERVER_SETTINGS,
+  ),
+) =>
+  Effect.service(ProviderAdapterRegistry.ProviderAdapterRegistryV2).pipe(
+    Effect.provide(
+      ProviderAdapterRegistry.layerFromProviderInstanceRegistry.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            ModelManifest.layerTest,
+            Layer.mock(ServerSettings.ServerSettingsService)({
+              getSettings,
+              managedPolicy: undefined,
+            }),
+            Layer.mock(ProviderInstanceRegistry.ProviderInstanceRegistry)({
+              getInstance: () => Effect.succeed(instance),
+            }),
+          ),
+        ),
+      ),
+    ),
+  );
 
-it.effect("checks fresh managed account identity instead of reauthorizing an old queued binding", () =>
-  Effect.gen(function* () {
-    const snapshot = executionSnapshot({
-      status: "authenticated",
-      type: "chatgpt",
-      subscriptionSharing: true,
-      executionIdentity: "first-account",
-    });
-    let identity = "first-account";
-    let refreshes = 0;
-    const registry = yield* executionRegistry({
-      ...instances[0],
-      snapshot: {
-        ...instances[0].snapshot,
-        getSnapshot: Effect.succeed(snapshot),
-        refresh: Effect.sync(() => {
-          refreshes += 1;
-          return { ...snapshot, auth: { ...snapshot.auth, executionIdentity: identity } };
+it.effect(
+  "checks fresh managed account identity instead of reauthorizing an old queued binding",
+  () =>
+    Effect.gen(function* () {
+      const snapshot = executionSnapshot({
+        status: "authenticated",
+        type: "chatgpt",
+        subscriptionSharing: true,
+        executionIdentity: "first-account",
+      });
+      let identity = "first-account";
+      let refreshes = 0;
+      const registry = yield* executionRegistry({
+        ...instances[0],
+        snapshot: {
+          ...instances[0].snapshot,
+          getSnapshot: Effect.succeed(snapshot),
+          refresh: Effect.sync(() => {
+            refreshes += 1;
+            return { ...snapshot, auth: { ...snapshot.auth, executionIdentity: identity } };
+          }),
+        },
+      });
+      const request = {
+        origin: "interactive" as const,
+        binding: { instanceId: personalId, identity: "first-account" },
+        fresh: true,
+      };
+      assert.isUndefined(yield* registry.executionDenial!(personalId, request));
+      identity = "replacement-account";
+      assert.include(
+        (yield* registry.executionDenial!(personalId, request))!,
+        "account or sign-in changed",
+      );
+      assert.isUndefined(
+        yield* registry.executionDenial!(personalId, {
+          ...request,
+          binding: { instanceId: personalId, identity },
         }),
-      },
-    });
-    const request = {
-      origin: "interactive" as const,
-      binding: { instanceId: personalId, identity: "first-account" },
-      fresh: true,
-    };
-    assert.isUndefined(yield* registry.executionDenial!(personalId, request));
-    identity = "replacement-account";
-    assert.include((yield* registry.executionDenial!(personalId, request))!, "account or sign-in changed");
-    assert.isUndefined(yield* registry.executionDenial!(personalId, {
-      ...request,
-      binding: { instanceId: personalId, identity },
-    }));
-    assert.isDefined(yield* registry.executionDenial!(personalId, {
-      origin: "interactive",
-      fresh: true,
-    }));
-    assert.equal(refreshes, 4);
-  }),
+      );
+      assert.isDefined(
+        yield* registry.executionDenial!(personalId, {
+          origin: "interactive",
+          fresh: true,
+        }),
+      );
+      assert.equal(refreshes, 4);
+    }),
 );
 
 it.effect("reads precautionary opt-in again after it is enabled and revoked", () =>
   Effect.gen(function* () {
     const providerDriver = ProviderDriverKind.make("antigravity");
-    const snapshot = executionSnapshot({ status: "authenticated", type: "oauth-business" }, providerDriver);
+    const snapshot = executionSnapshot(
+      { status: "authenticated", type: "oauth-business" },
+      providerDriver,
+    );
     let relaxed = false;
-    const registry = yield* executionRegistry({
-      ...instances[0],
-      driverKind: providerDriver,
-      snapshot: {
-        ...instances[0].snapshot,
-        getSnapshot: Effect.succeed(snapshot),
-        refresh: Effect.succeed(snapshot),
+    const registry = yield* executionRegistry(
+      {
+        ...instances[0],
+        driverKind: providerDriver,
+        snapshot: {
+          ...instances[0].snapshot,
+          getSnapshot: Effect.succeed(snapshot),
+          refresh: Effect.succeed(snapshot),
+        },
       },
-    }, Effect.sync(() => ({
-      ...DEFAULT_SERVER_SETTINGS,
-      providerAutomationRelaxed: { antigravity: relaxed },
-    })));
+      Effect.sync(() => ({
+        ...DEFAULT_SERVER_SETTINGS,
+        providerAutomationRelaxed: { antigravity: relaxed },
+      })),
+    );
     const request = { origin: "background" as const, fresh: true };
     assert.isDefined(yield* registry.executionDenial!(personalId, request));
     relaxed = true;
@@ -424,41 +448,47 @@ it.effect("reads precautionary opt-in again after it is enabled and revoked", ()
   }),
 );
 
-it.effect("uses OpenCode workspace model authentication and refuses unknown or pending metadata", () =>
-  Effect.gen(function* () {
-    const providerDriver = ProviderDriverKind.make("opencode");
-    const snapshot = executionSnapshot({ status: "authenticated", type: "api_key" }, providerDriver);
-    let auth: ServerProvider["auth"] = { status: "unknown", type: "unknown" };
-    let pending = false;
-    const directories: string[] = [];
-    const registry = yield* executionRegistry({
-      ...instances[0],
-      driverKind: providerDriver,
-      snapshot: {
-        ...instances[0].snapshot,
-        getSnapshot: Effect.succeed(snapshot),
-        refresh: Effect.succeed(snapshot),
-      },
-      snapshotForCwd: (cwd) => Effect.sync(() => {
-        directories.push(cwd);
-        return {
-          ...snapshot,
-          workspaceModels: [{ ...snapshot.models[0]!, executionAuth: auth }],
-          workspaceModelsPending: pending,
-        };
-      }),
-    });
-    const request = {
-      origin: "delegation" as const,
-      model: "fixture-model",
-      cwd: "/project/selected-worktree",
-      fresh: true,
-    };
-    assert.isDefined(yield* registry.executionDenial!(personalId, request));
-    auth = { status: "authenticated", type: "api_key" };
-    assert.isUndefined(yield* registry.executionDenial!(personalId, request));
-    pending = true;
-    assert.include((yield* registry.executionDenial!(personalId, request))!, "workspace model");
-    assert.deepEqual(directories, Array(3).fill(request.cwd));
-  }),
+it.effect(
+  "uses OpenCode workspace model authentication and refuses unknown or pending metadata",
+  () =>
+    Effect.gen(function* () {
+      const providerDriver = ProviderDriverKind.make("opencode");
+      const snapshot = executionSnapshot(
+        { status: "authenticated", type: "api_key" },
+        providerDriver,
+      );
+      let auth: ServerProvider["auth"] = { status: "unknown", type: "unknown" };
+      let pending = false;
+      const directories: string[] = [];
+      const registry = yield* executionRegistry({
+        ...instances[0],
+        driverKind: providerDriver,
+        snapshot: {
+          ...instances[0].snapshot,
+          getSnapshot: Effect.succeed(snapshot),
+          refresh: Effect.succeed(snapshot),
+        },
+        snapshotForCwd: (cwd) =>
+          Effect.sync(() => {
+            directories.push(cwd);
+            return {
+              ...snapshot,
+              workspaceModels: [{ ...snapshot.models[0]!, executionAuth: auth }],
+              workspaceModelsPending: pending,
+            };
+          }),
+      });
+      const request = {
+        origin: "delegation" as const,
+        model: "fixture-model",
+        cwd: "/project/selected-worktree",
+        fresh: true,
+      };
+      assert.isDefined(yield* registry.executionDenial!(personalId, request));
+      auth = { status: "authenticated", type: "api_key" };
+      assert.isUndefined(yield* registry.executionDenial!(personalId, request));
+      pending = true;
+      assert.include((yield* registry.executionDenial!(personalId, request))!, "workspace model");
+      assert.deepEqual(directories, Array(3).fill(request.cwd));
+    }),
 );

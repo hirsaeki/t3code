@@ -336,19 +336,24 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     ) {
       const streamJson = withImages && imageStdin !== undefined;
       const stdin = streamJson ? imageStdin : prompt;
-      yield* executionAuth.check({
-        pathToClaudeCodeExecutable: claudeSettings.binaryPath || "claude",
-        env: claudeEnvironment,
-        cwd: workingDirectory,
-        settings: settingsArgument,
-        ...(investigate ? { settingSources: [] } : {}),
-      }).pipe(
-        Effect.mapError((cause) => new TextGenerationError({
-          operation,
-          detail: ClaudeExecutionAuth.claudeExecutionAuthMessage(cause.reason),
-          cause,
-        })),
-      );
+      yield* executionAuth
+        .check({
+          pathToClaudeCodeExecutable: claudeSettings.binaryPath || "claude",
+          env: claudeEnvironment,
+          cwd: workingDirectory,
+          settings: settingsArgument,
+          ...(investigate ? { settingSources: [] } : {}),
+        })
+        .pipe(
+          Effect.mapError(
+            (cause) =>
+              new TextGenerationError({
+                operation,
+                detail: ClaudeExecutionAuth.claudeExecutionAuthMessage(cause.reason),
+                cause,
+              }),
+          ),
+        );
       const managedMcpConfig = yield* hasClaudeManagedMcpConfig();
       const spawnCommand = yield* resolveSpawnCommand(
         claudeSettings.binaryPath || "claude",

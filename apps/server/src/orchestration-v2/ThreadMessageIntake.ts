@@ -39,6 +39,7 @@ const bindOwnerContext = Effect.fn("ThreadMessageIntake.bindOwnerContext")(funct
   },
 ) {
   const { executionBinding: _untrusted, ...rest } = context ?? { version: 1 as const, records: [] };
+  if (!owner) return context === undefined ? undefined : rest;
   const registry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
   if (Option.isNone(registry)) return context === undefined ? undefined : rest;
   if (replay !== undefined) {
@@ -49,17 +50,26 @@ const bindOwnerContext = Effect.fn("ThreadMessageIntake.bindOwnerContext")(funct
       if (replay.threadId === undefined || replay.messageId === undefined) {
         return context === undefined ? undefined : rest;
       }
-      const previous = (yield* threads.getMessagesById(replay.threadId, [replay.messageId])).get(replay.messageId);
+      const previous = (yield* threads.getMessagesById(replay.threadId, [replay.messageId])).get(
+        replay.messageId,
+      );
       const binding = previous?.context?.executionBinding;
-      return binding === undefined ? (context === undefined ? undefined : rest) : { ...rest, executionBinding: binding };
+      return binding === undefined
+        ? context === undefined
+          ? undefined
+          : rest
+        : { ...rest, executionBinding: binding };
     }
   }
-  const snapshots = owner && instanceId !== undefined && Option.isSome(registry)
-    ? yield* registry.value.refreshInstance(instanceId)
-    : [];
+  const snapshots =
+    instanceId !== undefined ? yield* registry.value.refreshInstance(instanceId) : [];
   const auth = snapshots.find((provider) => provider.instanceId === instanceId)?.auth;
-  if (instanceId !== undefined && auth?.subscriptionSharing === true &&
-      auth.status === "authenticated" && auth.executionIdentity) {
+  if (
+    instanceId !== undefined &&
+    auth?.subscriptionSharing === true &&
+    auth.status === "authenticated" &&
+    auth.executionIdentity
+  ) {
     return { ...rest, executionBinding: { instanceId, identity: auth.executionIdentity } };
   }
   return context === undefined ? undefined : rest;
@@ -71,11 +81,19 @@ const bindOwnerCommand = Effect.fn("ThreadMessageIntake.bindOwnerCommand")(funct
   const threads = yield* ThreadManagement.ThreadManagementService;
   if (incoming.type === "message.dispatch") {
     const registry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
-    const instanceId = incoming.modelSelection?.instanceId ??
-      (Option.isSome(registry) ? (yield* threads.getThreadShell(incoming.threadId))?.modelSelection.instanceId : undefined);
+    const instanceId =
+      incoming.modelSelection?.instanceId ??
+      (Option.isSome(registry)
+        ? (yield* threads.getThreadShell(incoming.threadId))?.modelSelection.instanceId
+        : undefined);
     return {
       ...incoming,
-      context: yield* bindOwnerContext(instanceId, incoming.context, isOwnerInput(incoming), incoming),
+      context: yield* bindOwnerContext(
+        instanceId,
+        incoming.context,
+        isOwnerInput(incoming),
+        incoming,
+      ),
     };
   }
   if (incoming.type === "thread.create" && incoming.initialMessage !== undefined) {
@@ -83,18 +101,35 @@ const bindOwnerCommand = Effect.fn("ThreadMessageIntake.bindOwnerCommand")(funct
       ...incoming,
       initialMessage: {
         ...incoming.initialMessage,
-        context: yield* bindOwnerContext(incoming.modelSelection.instanceId, incoming.initialMessage.context,
-          isOwnerInput(incoming), { commandId: incoming.commandId, threadId: incoming.threadId, messageId: incoming.initialMessage.messageId }),
+        context: yield* bindOwnerContext(
+          incoming.modelSelection.instanceId,
+          incoming.initialMessage.context,
+          isOwnerInput(incoming),
+          {
+            commandId: incoming.commandId,
+            threadId: incoming.threadId,
+            messageId: incoming.initialMessage.messageId,
+          },
+        ),
       },
     };
   }
   if (incoming.type === "queued-run.edit" && incoming.context !== undefined) {
     const { executionBinding: _untrusted, ...context } = incoming.context;
-    const records = yield* threads.getThreadRecords(incoming.threadId, ["runs"], { runIds: [incoming.runId] });
+    const records = yield* threads.getThreadRecords(incoming.threadId, ["runs"], {
+      runIds: [incoming.runId],
+    });
     const run = records.runs.find((candidate) => candidate.id === incoming.runId);
-    const binding = run === undefined ? undefined :
-      (yield* threads.getMessagesById(incoming.threadId, [run.userMessageId])).get(run.userMessageId)?.context?.executionBinding;
-    return { ...incoming, context: { ...context, ...(binding === undefined ? {} : { executionBinding: binding }) } };
+    const binding =
+      run === undefined
+        ? undefined
+        : (yield* threads.getMessagesById(incoming.threadId, [run.userMessageId])).get(
+            run.userMessageId,
+          )?.context?.executionBinding;
+    return {
+      ...incoming,
+      context: { ...context, ...(binding === undefined ? {} : { executionBinding: binding }) },
+    };
   }
   return incoming;
 });
@@ -379,30 +414,38 @@ export const sendToThread = Effect.fn("ThreadMessageIntake.sendToThread")(functi
 export const launchThread = Effect.fn("ThreadMessageIntake.launchThread")(function* (
   incoming: ThreadLaunch.ThreadLaunchInput,
 ) {
-  const input = incoming.initialMessage === undefined ? incoming : {
-    ...incoming,
-    initialMessage: {
-      ...incoming.initialMessage,
-      context: yield* bindOwnerContext(
-        incoming.modelSelection.instanceId,
-        incoming.initialMessage.context,
-        isOwnerInput(incoming),
-        {
-          commandId: incoming.commandId,
-          ...(incoming.threadId === undefined ? {} : { threadId: incoming.threadId }),
-          ...(incoming.initialMessage.messageId === undefined
-            ? {}
-            : { messageId: incoming.initialMessage.messageId }),
-        },
-      ).pipe(Effect.mapError((cause) => new ThreadLaunch.ThreadLaunchError({
-        operation: "read-receipt",
-        commandId: incoming.commandId,
-        projectId: incoming.projectId,
-        ...(incoming.threadId === undefined ? {} : { threadId: incoming.threadId }),
-        cause,
-      }))),
-    },
-  };
+  const input =
+    incoming.initialMessage === undefined
+      ? incoming
+      : {
+          ...incoming,
+          initialMessage: {
+            ...incoming.initialMessage,
+            context: yield* bindOwnerContext(
+              incoming.modelSelection.instanceId,
+              incoming.initialMessage.context,
+              isOwnerInput(incoming),
+              {
+                commandId: incoming.commandId,
+                ...(incoming.threadId === undefined ? {} : { threadId: incoming.threadId }),
+                ...(incoming.initialMessage.messageId === undefined
+                  ? {}
+                  : { messageId: incoming.initialMessage.messageId }),
+              },
+            ).pipe(
+              Effect.mapError(
+                (cause) =>
+                  new ThreadLaunch.ThreadLaunchError({
+                    operation: "read-receipt",
+                    commandId: incoming.commandId,
+                    projectId: incoming.projectId,
+                    ...(incoming.threadId === undefined ? {} : { threadId: incoming.threadId }),
+                    cause,
+                  }),
+              ),
+            ),
+          },
+        };
   const launches = yield* ThreadLaunch.ThreadLaunchService;
   yield* AttachmentClaims.validateAttachmentLimits(input.initialMessage?.attachments ?? []);
   if (!input.initialMessage?.attachments.some(AttachmentClaims.attachmentIsPendingUpload)) {

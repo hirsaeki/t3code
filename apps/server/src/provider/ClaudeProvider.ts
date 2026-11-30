@@ -208,12 +208,18 @@ function apiProviderAuthMetadata(
   apiProvider: string | undefined,
 ): { readonly type: string; readonly label: string } | undefined {
   switch (apiProvider) {
-    case "bedrock": return { type: "bedrock", label: "Amazon Bedrock" };
-    case "vertex": return { type: "vertex", label: "Google Vertex AI" };
-    case "foundry": return { type: "foundry", label: "Microsoft Foundry" };
-    case "anthropicAws": return { type: "third_party", label: "Anthropic on AWS" };
-    case "gateway": return { type: "third_party", label: "API gateway" };
-    default: return undefined;
+    case "bedrock":
+      return { type: "bedrock", label: "Amazon Bedrock" };
+    case "vertex":
+      return { type: "vertex", label: "Google Vertex AI" };
+    case "foundry":
+      return { type: "foundry", label: "Microsoft Foundry" };
+    case "anthropicAws":
+      return { type: "third_party", label: "Anthropic on AWS" };
+    case "gateway":
+      return { type: "third_party", label: "API gateway" };
+    default:
+      return undefined;
   }
 }
 
@@ -890,7 +896,8 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
   const subscriptionRouting =
     (capabilities.apiProvider === undefined || capabilities.apiProvider === "firstParty") &&
     (/oauth|claude\.ai/i.test(capabilities.tokenSource ?? "") ||
-      (capabilities.subscriptionType !== undefined && authMetadata?.type === capabilities.subscriptionType));
+      (capabilities.subscriptionType !== undefined &&
+        authMetadata?.type === capabilities.subscriptionType));
   const snapshot = buildServerProvider({
     presentation: CLAUDE_PRESENTATION,
     enabled: claudeSettings.enabled,
@@ -911,7 +918,9 @@ export const checkClaudeProviderStatus = Effect.fn("checkClaudeProviderStatus")(
       },
       ...(subscriptionRouting
         ? { message: claudeExecutionAuthMessage("subscription") }
-        : versionUpgradeMessage ? { message: versionUpgradeMessage } : {}),
+        : versionUpgradeMessage
+          ? { message: versionUpgradeMessage }
+          : {}),
       usageLimits,
     },
   });

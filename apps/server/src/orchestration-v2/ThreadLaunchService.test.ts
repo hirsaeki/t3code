@@ -2250,43 +2250,66 @@ it.effect("replays a server-allocated launch", () =>
   }),
 );
 
-it.effect("replays a server-allocated owner's launch without binding it to a replacement account", () =>
-  Effect.gen(function* () {
-    let identity = "original-owner-account";
-    let refreshes = 0;
-    const { threadId: _threadId, initialMessage: original, ...base } = launchInput({
-      command: "command:launch:owner-account-replay",
-      thread: "unused",
-      message: "Keep the original authorization",
-    });
-    const { messageId: _messageId, ...initialMessage } = original!;
-    const request = { ...base, initialMessage };
-    const send = () => ThreadMessageIntake.launchThread(request).pipe(Effect.provide(
-      Layer.mock(ProviderRegistry.ProviderRegistry)({
-        refreshInstance: () => Effect.sync(() => {
-          refreshes += 1;
-          return [{
-            instanceId: modelSelection.instanceId,
-            auth: { status: "authenticated", subscriptionSharing: true, executionIdentity: identity },
-          }] as never;
-        }),
-      }),
-    ));
+it.effect(
+  "replays a server-allocated owner's launch without binding it to a replacement account",
+  () =>
+    Effect.gen(function* () {
+      let identity = "original-owner-account";
+      let refreshes = 0;
+      const {
+        threadId: _threadId,
+        initialMessage: original,
+        ...base
+      } = launchInput({
+        command: "command:launch:owner-account-replay",
+        thread: "unused",
+        message: "Keep the original authorization",
+      });
+      const { messageId: _messageId, ...initialMessage } = original!;
+      const request = { ...base, initialMessage };
+      const send = () =>
+        ThreadMessageIntake.launchThread(request).pipe(
+          Effect.provide(
+            Layer.mock(ProviderRegistry.ProviderRegistry)({
+              refreshInstance: () =>
+                Effect.sync(() => {
+                  refreshes += 1;
+                  return [
+                    {
+                      instanceId: modelSelection.instanceId,
+                      auth: {
+                        status: "authenticated",
+                        subscriptionSharing: true,
+                        executionIdentity: identity,
+                      },
+                    },
+                  ] as never;
+                }),
+            }),
+          ),
+        );
 
-    const first = yield* send();
-    identity = "replacement-owner-account";
-    const replay = yield* send();
+      const first = yield* send();
+      identity = "replacement-owner-account";
+      const replay = yield* send();
 
-    assert.isTrue(replay.resumed);
-    assert.equal(replay.threadId, first.threadId);
-    assert.deepEqual(replay.projection.messages[0]?.context?.executionBinding, {
-      instanceId: modelSelection.instanceId,
-      identity: "original-owner-account",
-    });
-    assert.equal(refreshes, 1);
-    assert.equal(replay.projection.messages.length, 1);
-    assert.equal(replay.projection.runs.length, 1);
-  }).pipe(Effect.provide(makeHarness({}).layer)),
+      assert.isTrue(replay.resumed);
+      assert.equal(replay.threadId, first.threadId);
+      assert.deepEqual(replay.projection.messages[0]?.context?.executionBinding, {
+        instanceId: modelSelection.instanceId,
+        identity: "original-owner-account",
+      });
+      assert.equal(refreshes, 1);
+      assert.equal(replay.projection.messages.length, 1);
+      assert.equal(replay.projection.runs.length, 1);
+    }).pipe(
+      Effect.provide(makeHarness({}).layer),
+      Effect.provide(
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-owner-launch-replay-" }).pipe(
+          Layer.provideMerge(DocumentText.layer.pipe(Layer.provideMerge(NodeServices.layer))),
+        ),
+      ),
+    ),
 );
 
 it.effect("replays an accepted launch after the project disables the instance", () => {

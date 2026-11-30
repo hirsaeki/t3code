@@ -1601,9 +1601,11 @@ describe("OrchestratorMcpService provider resolution", () => {
     status: input.enabled === false ? "disabled" : "ready",
     auth: input.auth ?? {
       status: input.enabled === false ? "unknown" : "authenticated",
-      ...(input.enabled === false ? {} : {
-        type: input.driver === "antigravity" ? "gemini-api-key" : "api_key",
-      }),
+      ...(input.enabled === false
+        ? {}
+        : {
+            type: input.driver === "antigravity" ? "gemini-api-key" : "api_key",
+          }),
     },
     ...(input.enabled === false ? { message: "Provider is disabled in T3 Code settings." } : {}),
     checkedAt: "2026-09-13T00:00:00.000Z",
@@ -2651,7 +2653,10 @@ describe("OrchestratorMcpService provider resolution", () => {
             models: [
               ...machineModels,
               {
-                slug: model, name: "Medium Local", isCustom: false, capabilities: null,
+                slug: model,
+                name: "Medium Local",
+                isCustom: false,
+                capabilities: null,
                 executionAuth: { status: "authenticated", type: "local" },
               },
             ],
@@ -2950,10 +2955,12 @@ describe("OrchestratorMcpService provider resolution", () => {
       const auth: ServerProvider["auth"] = {
         status: "authenticated",
         type: route.type,
-        ...(route.subscriptionSharing ? {
-          subscriptionSharing: true,
-          executionIdentity: "current-account",
-        } : {}),
+        ...(route.subscriptionSharing
+          ? {
+              subscriptionSharing: true,
+              executionIdentity: "current-account",
+            }
+          : {}),
       };
       const restricted: ServerProvider = {
         ...providerSnapshot({
@@ -2962,10 +2969,15 @@ describe("OrchestratorMcpService provider resolution", () => {
           model: "blocked-model",
           auth,
         }),
-        models: [{
-          slug: "blocked-model", name: "Blocked model", isCustom: false, capabilities: null,
-          ...(route.driver === "opencode" ? { executionAuth: auth } : {}),
-        }],
+        models: [
+          {
+            slug: "blocked-model",
+            name: "Blocked model",
+            isCustom: false,
+            capabilities: null,
+            ...(route.driver === "opencode" ? { executionAuth: auth } : {}),
+          },
+        ],
       };
       let parent = parentProjection([]);
       const dependencies = Layer.mergeAll(
@@ -2978,9 +2990,17 @@ describe("OrchestratorMcpService provider resolution", () => {
         }),
         ServerSettings.layerTest({ providerAutomationRelaxed: { [route.driver]: true } }),
         providerRegistryLayer([
-          providerSnapshot({ instanceId: codexInstanceId, driver: ProviderDriverKind.make("codex"), model: "gpt-5.4" }),
+          providerSnapshot({
+            instanceId: codexInstanceId,
+            driver: ProviderDriverKind.make("codex"),
+            model: "gpt-5.4",
+          }),
           restricted,
-          providerSnapshot({ instanceId: alternativeId, driver: ProviderDriverKind.make(route.driver), model: "api-model" }),
+          providerSnapshot({
+            instanceId: alternativeId,
+            driver: ProviderDriverKind.make(route.driver),
+            model: "api-model",
+          }),
         ]),
         adapterRegistryLayer([codexInstanceId, restrictedId, alternativeId]),
         Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
@@ -2991,25 +3011,31 @@ describe("OrchestratorMcpService provider resolution", () => {
       yield* Effect.gen(function* () {
         const service = yield* OrchestratorMcpService.OrchestratorMcpService;
         const capabilities = yield* service.capabilities(scope);
-        const offered = capabilities.providers.find((entry) => entry.providerInstanceId === restrictedId);
+        const offered = capabilities.providers.find(
+          (entry) => entry.providerInstanceId === restrictedId,
+        );
         assert.isFalse(offered?.canRunChildTask);
         assert.isFalse(offered?.canRunCrossProviderChildTask);
         assert.isAbove(offered!.constraints.length, 0);
-        const refused = yield* service.delegateTask(scope, {
-          task: "Review this change.",
-          target: { providerInstanceId: restrictedId, model: "blocked-model" },
-          mode: "async",
-          clientRequestId: `policy-${route.driver}-${route.type}`,
-        }).pipe(Effect.flip);
+        const refused = yield* service
+          .delegateTask(scope, {
+            task: "Review this change.",
+            target: { providerInstanceId: restrictedId, model: "blocked-model" },
+            mode: "async",
+            clientRequestId: `policy-${route.driver}-${route.type}`,
+          })
+          .pipe(Effect.flip);
         assert.equal(refused.code, "provider_unavailable");
         assert.include(refused.message, restrictedId);
         if (route.driver === "antigravity") {
-          const byDriver = yield* service.delegateTask(scope, {
-            task: "Review this change.",
-            target: { driverKind: ProviderDriverKind.make("antigravity") },
-            mode: "async",
-            clientRequestId: `policy-driver-${route.type}`,
-          }).pipe(Effect.flip);
+          const byDriver = yield* service
+            .delegateTask(scope, {
+              task: "Review this change.",
+              target: { driverKind: ProviderDriverKind.make("antigravity") },
+              mode: "async",
+              clientRequestId: `policy-driver-${route.type}`,
+            })
+            .pipe(Effect.flip);
           assert.equal(byDriver.code, "provider_unavailable");
           assert.include(byDriver.message, restrictedId);
         }

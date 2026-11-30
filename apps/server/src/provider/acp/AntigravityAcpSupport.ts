@@ -126,11 +126,7 @@ export const makeAntigravityAcpRuntime = Effect.fn("makeAntigravityAcpRuntime")(
       cancelBehavior: "wait-for-prompt",
       clientInfo: antigravityClientInfo(),
       sessionMeta: (initializeResult) =>
-        antigravitySessionMeta(
-          initializeResult,
-          input.sessionSystemPromptAppend,
-          input.authMethod,
-        ),
+        antigravitySessionMeta(initializeResult, input.sessionSystemPromptAppend, input.authMethod),
       clientCapabilities: {
         ...input.clientCapabilities,
         // Advertising writes swaps the agent's diff edits for whole-file client_edit_file.

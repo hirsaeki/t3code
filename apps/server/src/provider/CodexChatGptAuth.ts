@@ -416,13 +416,23 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
         current.sourceControlWriterModelSelection,
         current.reviewGuideModelSelection,
         current.speechPostProcessingModelSelection,
+        ...Object.values(current.projectSettingsOverrides).flatMap((project) => [
+          project.textGenerationModelSelection,
+          project.sourceControlWriterModelSelection,
+          project.reviewGuideModelSelection,
+        ]),
       ].some((selection) => selection?.instanceId === options.instanceId)
     ) {
-      yield* settings.value.updateSettings({ helperTextGenerationEnabled: false }).pipe(
-        Effect.mapError(() =>
-          failure("consent", "Could not withdraw AI helper consent. Disable AI helpers and retry."),
-        ),
-      );
+      yield* settings.value
+        .updateSettings({ helperTextGenerationEnabled: false })
+        .pipe(
+          Effect.mapError(() =>
+            failure(
+              "consent",
+              "Could not withdraw AI helper consent. Disable AI helpers and retry.",
+            ),
+          ),
+        );
     }
   });
   const save = Effect.fnUntraced(function* (record: CodexChatGptCredentials, activate = true) {

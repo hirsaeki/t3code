@@ -535,7 +535,9 @@ describe("settings mutation authorization", () => {
       expect(handled).toBe(2);
       for (const relaxed of [true, false]) {
         yield* client[WS_METHODS.serverUpdateSettings]({
-          patch: { providerAutomationRelaxed: { antigravity: relaxed } },
+          patch: {
+            providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: relaxed },
+          },
         });
       }
       expect(handled).toBe(4);
@@ -582,7 +584,9 @@ describe("settings mutation authorization", () => {
         for (const relaxed of [true, false]) {
           expect(
             yield* client[WS_METHODS.serverUpdateSettings]({
-              patch: { providerAutomationRelaxed: { antigravity: relaxed } },
+              patch: {
+                providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: relaxed },
+              },
             }).pipe(Effect.flip),
           ).toMatchObject({ requiredPermission: AuthProvidersManageScope });
         }

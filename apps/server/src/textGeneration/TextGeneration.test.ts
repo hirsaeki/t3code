@@ -43,7 +43,10 @@ const makeFixture = Effect.fn("TextGeneration.test.makeFixture")(function* (
   let auth = options?.auth ?? { status: "authenticated" as const, type: "chatgpt" };
   const orchestrationAdapter = yield* ProviderAdapter.ProviderAdapterV2.pipe(
     Effect.provide(
-      Layer.mock(ProviderAdapter.ProviderAdapterV2)({ instanceId: selectedId, driver: fixtureDriver }),
+      Layer.mock(ProviderAdapter.ProviderAdapterV2)({
+        instanceId: selectedId,
+        driver: fixtureDriver,
+      }),
     ),
   );
   const runner: TextGenerationOperations.Runner = (request) => {
@@ -136,7 +139,13 @@ const makeFixture = Effect.fn("TextGeneration.test.makeFixture")(function* (
       ),
     ),
   );
-  return { service, calls, setAuth: (next: ServerProvider["auth"]) => { auth = next; } };
+  return {
+    service,
+    calls,
+    setAuth: (next: ServerProvider["auth"]) => {
+      auth = next;
+    },
+  };
 });
 
 it.effect("rejects consumer OAuth helpers even when the owner enabled AI text helpers", () =>
@@ -145,11 +154,13 @@ it.effect("rejects consumer OAuth helpers even when the owner enabled AI text he
       driver: ProviderDriverKind.make("antigravity"),
       auth: { status: "authenticated", type: "oauth-personal" },
     });
-    const denied = yield* service.generateBranchName({
-      cwd: process.cwd(),
-      message: "Name this branch",
-      modelSelection: { instanceId: selectedId, model: "fixture-model" },
-    }).pipe(Effect.flip);
+    const denied = yield* service
+      .generateBranchName({
+        cwd: process.cwd(),
+        message: "Name this branch",
+        modelSelection: { instanceId: selectedId, model: "fixture-model" },
+      })
+      .pipe(Effect.flip);
     assert.include(denied.detail, "consumer OAuth");
     assert.deepEqual(calls, []);
   }),
@@ -175,11 +186,13 @@ it.effect("does not substitute a new managed account while a helper waits for in
         update: (_instanceIds, effect) => effect,
       },
     });
-    const generation = yield* service.generateBranchName({
-      cwd: process.cwd(),
-      message: "Name this branch",
-      modelSelection: { instanceId: selectedId, model: "fixture-model" },
-    }).pipe(Effect.flip, Effect.forkChild);
+    const generation = yield* service
+      .generateBranchName({
+        cwd: process.cwd(),
+        message: "Name this branch",
+        modelSelection: { instanceId: selectedId, model: "fixture-model" },
+      })
+      .pipe(Effect.flip, Effect.forkChild);
     yield* Deferred.await(waiting);
     setAuth({
       status: "authenticated",
@@ -221,11 +234,13 @@ it.effect("does not use managed helper consent for a different configured accoun
         executionIdentity: "owner-account",
       },
     });
-    const denied = yield* service.generateBranchName({
-      cwd: process.cwd(),
-      message: "Name this branch",
-      modelSelection: { instanceId: selectedId, model: "fixture-model" },
-    }).pipe(Effect.flip);
+    const denied = yield* service
+      .generateBranchName({
+        cwd: process.cwd(),
+        message: "Name this branch",
+        modelSelection: { instanceId: selectedId, model: "fixture-model" },
+      })
+      .pipe(Effect.flip);
     assert.include(denied.detail, "no longer the configured destination");
     assert.deepEqual(calls, []);
   }),
