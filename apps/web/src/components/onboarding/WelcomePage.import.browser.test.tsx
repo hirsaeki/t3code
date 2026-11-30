@@ -1,10 +1,14 @@
 import { RegistryContext } from "@effect/atom-react";
 import {
+  AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  AuthProvidersManageScope,
   AuthRelayReadScope,
   AuthRelayWriteScope,
+  AuthSettingsWriteScope,
   AuthTerminalOperateScope,
+  DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
   ProjectId,
   ProviderDriverKind,
@@ -14,6 +18,8 @@ import {
   type AuthSessionState,
   type EnvironmentCloudLinkStateResult,
   type ServerProvider,
+  type ServerSettings,
+  type ServerSettingsPatch,
 } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
@@ -37,6 +43,7 @@ const state = vi.hoisted(() => ({
   importThreads: vi.fn(),
   refreshProviders: vi.fn(),
   completeOnboarding: vi.fn(),
+  updateSettings: vi.fn(),
   onDone: vi.fn(),
   scan: vi.fn(),
   refreshScan: vi.fn(),
@@ -112,6 +119,7 @@ vi.mock(import("../../state/server"), async (original) => {
       providersValueAtom: (() => state.providers) as never,
       configValueAtom: (() => state.config) as never,
       refreshProviders: "refreshProviders" as never,
+      updateSettings: "updateSettings" as never,
     },
   };
 });
@@ -184,6 +192,7 @@ vi.mock(import("../../state/use-atom-command"), async (original) => ({
       | "createProject"
       | "importThreads"
       | "refreshProviders"
+      | "updateSettings"
       | "openTerminal"
       | "writeTerminal"
       | "closeTerminal",
@@ -215,6 +224,7 @@ function session(scopes: ReadonlyArray<AuthEnvironmentScope>): AuthSessionState 
   return {
     authenticated: true,
     scopes: [AuthOrchestrationReadScope, ...scopes],
+    permissions: [AuthOrchestrationReadScope, ...scopes],
     auth: {
       policy: "remote-reachable",
       bootstrapMethods: ["one-time-token"],
@@ -339,9 +349,9 @@ function setup() {
   for (const id of [primaryId]) {
     state.sessions.set(
       id,
-      Atom.make<SessionResult>(AsyncResult.success(session([AuthOrchestrationOperateScope]))).pipe(
-        Atom.keepAlive,
-      ),
+      Atom.make<SessionResult>(
+        AsyncResult.success(session([AuthOrchestrationOperateScope, AuthProvidersManageScope])),
+      ).pipe(Atom.keepAlive),
     );
   }
   state.projects = Atom.make<ReadonlyArray<Project>>([]).pipe(Atom.keepAlive);
@@ -359,6 +369,7 @@ function setup() {
     .mockResolvedValue(AsyncResult.success({ importedCount: 1, skippedCount: 0 }));
   state.refreshProviders.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   state.completeOnboarding.mockReset().mockResolvedValue(undefined);
+  state.updateSettings.mockReset();
   state.onDone.mockReset();
   state.scan.mockReset();
   state.refreshScan.mockReset();
@@ -377,6 +388,109 @@ function setup() {
   localStorage.removeItem(welcomeImportSelectionKey(primaryId));
   return now;
 }
+
+function setupPermissions(settings: ServerSettings = DEFAULT_SERVER_SETTINGS) {
+  appAtomRegistry.set(
+    sessionAtom(primaryId),
+    AsyncResult.success(
+      session([AuthOrchestrationOperateScope, AuthSettingsWriteScope, AuthAccessWriteScope]),
+    ),
+  );
+  const config = state.config as Atom.Writable<unknown>;
+  const fixture = {
+    cwd: "/Users/dev",
+    environment: { platform: { os: "darwin" } },
+    keybindings: [],
+    settings,
+  };
+  appAtomRegistry.set(config, fixture);
+  state.updateSettings.mockImplementation(
+    async ({ input }: { input: { patch: ServerSettingsPatch } }) => {
+      const updated = { ...settings, ...input.patch };
+      appAtomRegistry.set(config, { ...fixture, settings: updated });
+      return AsyncResult.success(updated);
+    },
+  );
+}
+
+async function chooseSupervisedAndApproval() {
+  const radio = [...document.querySelectorAll<HTMLElement>('[role="radio"]')].find((element) =>
+    element.closest("label")?.textContent?.includes("Supervised"),
+  );
+  const approval = [...document.querySelectorAll<HTMLElement>('[role="checkbox"]')].find(
+    (element) =>
+      element.closest("label")?.textContent?.includes("Require approval for new devices"),
+  );
+  expect(radio).toBeDefined();
+  expect(approval).toBeDefined();
+  await act(async () => radio!.click());
+  await act(async () => approval!.click());
+}
+
+it("requires explicit permission confirmation and preserves the existing defaults without a write", async () => {
+  using _now = setup();
+  setupPermissions();
+  await using _screen = await mountWelcome();
+  expect(pageText()).toContain("Allow commands and edits without prompts.");
+  expect(pageText()).toContain("Require approval for new devices");
+  expect(button("Start").disabled).toBe(true);
+  await click("Confirm permissions");
+  expect(state.updateSettings).not.toHaveBeenCalled();
+  await click("Start");
+  await vi.waitFor(() => expect(state.onDone).toHaveBeenCalledOnce());
+});
+
+it("saves both explicit choices on this host before enabling Start and retries a failed save", async () => {
+  using _now = setup();
+  setupPermissions();
+  const pending = deferred<AsyncResult.AsyncResult<ServerSettings, never>>();
+  state.updateSettings.mockImplementationOnce(() => pending.promise);
+  await using _screen = await mountWelcome();
+  await chooseSupervisedAndApproval();
+  await click("Confirm permissions");
+  expect(state.updateSettings).toHaveBeenCalledWith({
+    environmentId: primaryId,
+    input: {
+      patch: { defaultRuntimeMode: "approval-required", requireConnectDeviceApproval: true },
+    },
+  });
+  expect(button("Start").disabled).toBe(true);
+  // A successful RPC that does not return the requested settings must not complete setup.
+  await act(async () => pending.resolve(AsyncResult.success(DEFAULT_SERVER_SETTINGS)));
+  await vi.waitFor(() => expect(button("Confirm permissions").disabled).toBe(false));
+  expect(button("Start").disabled).toBe(true);
+  expect(state.onDone).not.toHaveBeenCalled();
+  await click("Confirm permissions");
+  await vi.waitFor(() => expect(button("Start").disabled).toBe(false));
+  await click("Start");
+  await vi.waitFor(() => expect(state.onDone).toHaveBeenCalledOnce());
+});
+
+it("shows permissions without allowing a restricted connection to change them", async () => {
+  using _now = setup();
+  appAtomRegistry.set(state.config as Atom.Writable<unknown>, {
+    cwd: "/Users/dev",
+    environment: { platform: { os: "darwin" } },
+    keybindings: [],
+    settings: {
+      ...DEFAULT_SERVER_SETTINGS,
+      defaultRuntimeMode: "auto",
+      requireConnectDeviceApproval: true,
+    },
+  });
+  await using _screen = await mountWelcome();
+  expect(pageText()).toContain("Require approval for new devices");
+  const radios = [...document.querySelectorAll('[role="radio"]')];
+  expect(radios).toHaveLength(4);
+  expect(
+    radios.every(
+      (radio) => radio.hasAttribute("disabled") || radio.getAttribute("aria-disabled") === "true",
+    ),
+  ).toBe(true);
+  await click("Start");
+  await vi.waitFor(() => expect(state.onDone).toHaveBeenCalledOnce());
+  expect(state.updateSettings).not.toHaveBeenCalled();
+});
 
 it("starts without discovering or importing external history until the user opts in", async () => {
   using _now = setup();
@@ -699,7 +813,9 @@ it("checks an agent again once its install command finishes in the setup termina
   using _now = setup();
   appAtomRegistry.set(
     sessionAtom(primaryId),
-    AsyncResult.success(session([AuthOrchestrationOperateScope, AuthTerminalOperateScope])),
+    AsyncResult.success(
+      session([AuthOrchestrationOperateScope, AuthProvidersManageScope, AuthTerminalOperateScope]),
+    ),
   );
   appAtomRegistry.set(state.config as Atom.Writable<unknown>, {
     cwd: "/Users/dev",

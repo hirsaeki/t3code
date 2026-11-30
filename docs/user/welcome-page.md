@@ -3,7 +3,8 @@
 T3 Code shows a Welcome page when you open a new installation. Existing
 workspaces skip it. It shows what T3 Code found on the computer you are using,
 on one page: your agents, projects from your Claude Code, Codex, and Pi history,
-and the phone app. Only an agent is needed to start chatting.
+permissions, and the phone app. Confirm the permissions before starting;
+a ready agent is needed to start chatting.
 
 To see the page again, go to **Settings → About → Welcome page** and select
 **Open**. Direct links, such as Settings, open normally before setup is done.
@@ -50,6 +51,24 @@ terminal metadata while the terminal process can use them.
 
 **Start** waits for one ready agent. Select **Start without an agent** to finish
 without one. Checked projects are still imported.
+
+## Permissions
+
+Review the default permission mode for new threads and whether new T3 Connect
+devices must be approved. **Confirm permissions** saves only changed choices on
+this computer before you can start or set up your phone. The existing settings
+are shown as-is, so reopening Welcome does not silently change them. Choose
+**Supervised** and require approval for new devices if you prefer to approve
+agent actions and new device connections yourself. **Full access** lets agents
+run commands and edit files without approval prompts; without device approval,
+any device signed in to your T3 Connect account can open a linked machine.
+
+Managed settings and settings your connection cannot change stay read-only.
+Existing threads and project-specific overrides keep their modes. You can
+change the defaults later in [Permission modes](./permission-modes.md) and
+[Sharing & access](./remote-access.md#approve-new-devices). This confirmation is
+part of the Welcome page, not an extra restriction on headless servers or direct
+links that bypass Welcome.
 
 ## Phone
 
