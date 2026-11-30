@@ -42,24 +42,29 @@ describe("KiroDriver", () => {
 
   // Outputs recorded from `kiro-cli whoami --format json` on Kiro CLI 2.27.0.
   it("reads the sign-in state from kiro-cli whoami", () => {
-    assert.deepEqual(kiroAuthFromWhoami({ code: 1, stdout: '{"account":null}\n' }, {}), {
+    assert.deepEqual(kiroAuthFromWhoami({ code: 1, stdout: '{"account":null}\n' }), {
       status: "unauthenticated",
     });
     assert.deepEqual(
-      kiroAuthFromWhoami({ code: 0, stdout: '{"accountType":"ApiKey","email":null}\n' }, {}),
+      kiroAuthFromWhoami({ code: 0, stdout: '{"accountType":"ApiKey","email":null}\n' }),
       { status: "authenticated", type: "api_key", label: "Kiro API key" },
     );
     assert.deepEqual(
-      kiroAuthFromWhoami(
-        { code: 0, stdout: '{"accountType":"BuilderId","email":"dev@example.com"}\n' },
-        {},
-      ),
-      { status: "authenticated", label: "Kiro account", email: "dev@example.com" },
+      kiroAuthFromWhoami({
+        code: 0,
+        stdout: '{"accountType":"BuilderId","email":"dev@example.com"}\n',
+      }),
+      {
+        status: "authenticated",
+        type: "BuilderId",
+        label: "Kiro account",
+        email: "dev@example.com",
+      },
     );
-    assert.deepEqual(kiroAuthFromWhoami({ code: 2, stdout: "error: service error" }, {}), {
+    assert.deepEqual(kiroAuthFromWhoami({ code: 2, stdout: "error: service error" }), {
       status: "unknown",
     });
-    assert.deepEqual(kiroAuthFromWhoami(undefined, {}), { status: "unknown" });
+    assert.deepEqual(kiroAuthFromWhoami(undefined), { status: "unknown" });
   });
 
   // Reported from Kiro CLI 2.27.1 with an IAM Identity Center login (exit 0;
@@ -73,8 +78,9 @@ describe("KiroDriver", () => {
       "arn:aws:codewhisperer:us-east-1:111122223333:profile/EXAMPLE12345",
       "",
     ].join("\n");
-    assert.deepEqual(kiroAuthFromWhoami({ code: 0, stdout }, {}), {
+    assert.deepEqual(kiroAuthFromWhoami({ code: 0, stdout }), {
       status: "authenticated",
+      type: "IamIdentityCenter",
       label: "Kiro account",
       email: "jane.doe@example.com",
     });

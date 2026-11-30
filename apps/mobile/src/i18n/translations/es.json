@@ -3760,7 +3760,6 @@
   "3426d304db392999": "Streaming de respuestas",
   "89416dc66d40ef67": "Text generation",
   "aaf4ebc8a044adb8": "AI text helpers",
-  "a79d33f820640c24": "Allow automatic titles and requested text helpers to use the configured accounts' quota or API billing. Off keeps titles local. Choose helper models in web or desktop settings; providers never switch automatically.",
   "006f2c2416a56768": "Navegador de vista previa",
   "19e1f74805f4a1fb": "Acceso de agentes al navegador",
   "74d09db9719594eb": "Permite que los agentes usen el navegador de vista previa de la app.",
@@ -5688,5 +5687,15 @@
   "ad208e3e32c85029": "Ocultar todo",
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Llamadas a herramientas en el chat",
-  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran."
+  "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
+  "7f9b58ed2ce2cf5d": "Se aplica a la delegación, los flujos de trabajo, las programaciones y los asistentes de todas las cuentas de este proveedor en este dispositivo. Relajar las comprobaciones no concede permiso contractual. Siguen aplicándose el consentimiento requerido, los límites entre cuentas, la autenticación verificada y las políticas de seguridad. Desactívalo para restaurar las comprobaciones conservadoras antes del siguiente envío.",
+  "a77ac0c74727e726": "Relaja las comprobaciones de automatización de OAuth empresarial. La delegación con OAuth de consumo y la autenticación sin verificar siguen bloqueadas.",
+  "ad9f1e0209708e26": "El Agent SDK sigue requiriendo autenticación de API o nube compatible; el uso mediante suscripciones sigue bloqueado.",
+  "70c77085b792ca77": "Se admite la automatización nativa de Codex. Los asistentes de ChatGPT administrados siguen necesitando consentimiento; las demás automatizaciones administradas siguen bloqueadas.",
+  "422ca0ae517a2901": "La automatización nativa compatible sigue disponible. Se siguen aplicando los permisos de la cuenta y los límites del administrador.",
+  "7dd9825556b493e4": "Las rutas locales y de API del cliente verificadas de OpenCode 2 siguen disponibles. La autenticación desconocida del proveedor de destino sigue bloqueada.",
+  "85b1750921db2e82": "Solo pueden relajarse los límites preventivos de automatización. La autenticación restringida no compatible o desconocida sigue bloqueada.",
+  "5c38da1447e35185": "Política de automatización",
+  "d989b05f1ba27e8c": "Relajar las restricciones preventivas de {provider}",
+  "a9d3f80ca852df2e": "Permite que los títulos automáticos y los asistentes de texto solicitados usen la cuota o la facturación de API de las cuentas configuradas. Al elegir una nueva cuenta administrada de ChatGPT, esto se desactiva hasta que vuelvas a activarlo. Desactivado, los títulos son locales. Elige los modelos auxiliares en la configuración web o de escritorio; los proveedores nunca cambian automáticamente."
 }

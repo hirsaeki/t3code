@@ -642,7 +642,7 @@ const boxClaude: ServerProvider = {
   installed: true,
   version: "test",
   status: "ready",
-  auth: { status: "authenticated" },
+  auth: { status: "authenticated", type: "api_key" },
   checkedAt: "2026-09-13T00:00:00.000Z",
   models: [
     { slug: "claude-sonnet-4-6", name: "Claude Sonnet", isCustom: false, capabilities: null },

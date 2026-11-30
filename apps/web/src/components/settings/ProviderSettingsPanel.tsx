@@ -106,6 +106,7 @@ import { TextGeneratorsSettings } from "./TextGeneratorsSettings";
 import { UsageProviderSettings } from "./UsageProviderSettings";
 import { ProviderSetupSection, readAntigravityAuthMethod } from "./ProviderSetupSection";
 import { ProviderAuthenticationSection } from "./ProviderAuthenticationSection";
+import { ProviderAutomationSettings } from "./ProviderAutomationSettings";
 import { CodexSetupSection, CodexManagedRuntimeFields } from "./CodexSetupSection";
 import { readCodexSetupMode } from "./CodexSetupSection.logic";
 import { providerClients } from "./providerDriverMeta";
@@ -1132,6 +1133,11 @@ export function EnvironmentProviderSettings({
                 {/* Flat sections run dividers edge to edge and inset text like the list beside them. */}
                 <div className="space-y-6 py-4">
                   {renderProviderInstance(selectedRow, "editor")}
+                  <ProviderAutomationSettings
+                    environmentId={environmentId}
+                    driver={selectedRow.driver}
+                    readOnly={readOnly}
+                  />
                 </div>
               </ScrollArea>
             ) : (

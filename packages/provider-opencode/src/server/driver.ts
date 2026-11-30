@@ -823,6 +823,14 @@ export const OpenCodeDriver: ProviderDriver<
                   ).pipe(
                     Effect.map(([machineSnapshot, cwdModels, { skills, commands }]) => ({
                       ...machineSnapshot,
+                      ...(Option.isNone(cwdModels)
+                        ? {
+                            models: machineSnapshot.models.map((model) => ({
+                              ...model,
+                              executionAuth: { status: "unknown" as const },
+                            })),
+                          }
+                        : {}),
                       ...workspaceModelsFor(machineSnapshot.models, cwdModels),
                       skills: openCode2SkillsToServerProviderSkills(skills),
                       slashCommands: openCode2CommandsToServerProviderSlashCommands(commands),

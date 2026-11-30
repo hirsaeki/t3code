@@ -404,8 +404,49 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
       ),
     );
   });
+  const revokeHelperConsent = Effect.fn("CodexChatGptAuth.revokeHelperConsent")(function* () {
+    if (Option.isNone(settings)) return;
+    const current = yield* settings.value.getSettings.pipe(
+      Effect.mapError(() => failure("consent", "Could not check AI helper consent. Retry.")),
+    );
+    if (
+      current.helperTextGenerationEnabled &&
+      [
+        current.textGenerationModelSelection,
+        current.sourceControlWriterModelSelection,
+        current.reviewGuideModelSelection,
+        current.speechPostProcessingModelSelection,
+        ...Object.values(current.projectSettingsOverrides).flatMap((project) => [
+          project.textGenerationModelSelection,
+          project.sourceControlWriterModelSelection,
+          project.reviewGuideModelSelection,
+        ]),
+      ].some((selection) => selection?.instanceId === options.instanceId)
+    ) {
+      yield* settings.value
+        .updateSettings({ helperTextGenerationEnabled: false })
+        .pipe(
+          Effect.mapError(() =>
+            failure(
+              "consent",
+              "Could not withdraw AI helper consent. Disable AI helpers and retry.",
+            ),
+          ),
+        );
+    }
+  });
   const save = Effect.fnUntraced(function* (record: CodexChatGptCredentials, activate = true) {
     const saved = yield* readSessions;
+    const active = saved.sessions.find((session) => session.clientId === saved.activeClientId);
+    if (
+      (activate || saved.activeClientId === record.clientId) &&
+      (active === undefined ||
+        active.clientId !== record.clientId ||
+        active.subject !== record.subject ||
+        active.idToken !== record.idToken)
+    ) {
+      yield* revokeHelperConsent();
+    }
     yield* writeSessions({
       activeClientId: activate ? record.clientId : saved.activeClientId,
       sessions: [
@@ -413,6 +454,12 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
         record,
       ],
     });
+    if (
+      (activate || saved.activeClientId === record.clientId) &&
+      !record.scopes.includes(REQUIRED_SCOPE)
+    ) {
+      yield* revokeHelperConsent();
+    }
   });
   const clearTokens = Effect.gen(function* () {
     const saved = yield* readSessions;
@@ -424,6 +471,7 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
           failure("disconnect", "Could not clear the ChatGPT connection. Try again."),
         ),
       );
+    yield* revokeHelperConsent();
   });
   const remove = Effect.gen(function* () {
     const credentials = yield* read;
@@ -817,19 +865,23 @@ export const makeCodexChatGptAuth = Effect.fn("makeCodexChatGptAuth")(function* 
   const access = Effect.gen(function* () {
     yield* requireLocalDesktop("access");
     const saved = yield* read;
-    if (Option.isNone(saved))
+    if (Option.isNone(saved)) {
+      yield* revokeHelperConsent();
       return yield* failure("access", "Sign in with ChatGPT to use managed Codex.");
+    }
     let record = saved.value;
     if (
       options.expectedProfileKey !== undefined &&
       (yield* profileKey(record)) !== options.expectedProfileKey
     )
       return yield* failure("access", "The ChatGPT connection changed. Start a new session.");
-    if (!record.scopes.includes(REQUIRED_SCOPE))
+    if (!record.scopes.includes(REQUIRED_SCOPE)) {
+      yield* revokeHelperConsent();
       return yield* failure(
         "sharing",
         "Token sharing is disabled. Sign in with ChatGPT and enable token sharing.",
       );
+    }
     const now = yield* Clock.currentTimeMillis;
     if (record.expiresAt - now > 60_000) return record;
     if (record.earliestRefreshAt !== null && record.earliestRefreshAt > now) {

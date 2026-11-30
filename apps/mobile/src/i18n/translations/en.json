@@ -3767,7 +3767,6 @@
   "3426d304db392999": "Response streaming",
   "89416dc66d40ef67": "Text generation",
   "aaf4ebc8a044adb8": "AI text helpers",
-  "a79d33f820640c24": "Allow automatic titles and requested text helpers to use the configured accounts' quota or API billing. Off keeps titles local. Choose helper models in web or desktop settings; providers never switch automatically.",
   "006f2c2416a56768": "Preview browser",
   "19e1f74805f4a1fb": "Agent browser access",
   "74d09db9719594eb": "Allow agents to use the in-app preview browser.",
@@ -5696,5 +5695,15 @@
   "ad208e3e32c85029": "Hide all",
   "3328503592789bed": "Zen",
   "856812e7e1fc445e": "Tool calls in chat",
-  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show."
+  "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
+  "7f9b58ed2ce2cf5d": "Applies to delegation, workflows, schedules and helpers for every account of this provider on this device. Relaxing checks grants no contractual permission. Required consent, account boundaries, known authentication and security policies still apply. Turn off to restore conservative checks before the next dispatch.",
+  "a77ac0c74727e726": "Relaxes business OAuth automation checks. Consumer OAuth delegation and unverified authentication stay blocked.",
+  "ad9f1e0209708e26": "The Agent SDK still requires supported API or cloud authentication; subscription routing stays blocked.",
+  "70c77085b792ca77": "Native Codex automation is supported. Managed ChatGPT helpers still need consent; other managed automation stays blocked.",
+  "422ca0ae517a2901": "Supported native automation remains available. Account permissions and administrator limits still apply.",
+  "7dd9825556b493e4": "Verified OpenCode 2 local and customer API routes remain available. Unknown downstream authentication stays blocked.",
+  "85b1750921db2e82": "Only precautionary automation limits can be relaxed. Unsupported or unknown restricted authentication stays blocked.",
+  "5c38da1447e35185": "Automation policy",
+  "d989b05f1ba27e8c": "Relax precautionary restrictions for {provider}",
+  "a9d3f80ca852df2e": "Allow automatic titles and requested text helpers to use the configured accounts' quota or API billing. Choosing a new managed ChatGPT account turns this off until you enable it again. Off keeps titles local. Choose helper models in web or desktop settings; providers never switch automatically."
 }

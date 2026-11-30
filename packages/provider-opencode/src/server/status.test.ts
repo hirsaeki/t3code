@@ -1311,6 +1311,58 @@ const model = (id: string): OpenCode2Model => ({
   variants: [],
 });
 
+it.effect("keeps cached model names without reusing authentication after a refresh times out", () =>
+  Effect.gen(function* () {
+    const live: ReadonlyArray<OpenCode2Model> = [
+      {
+        ...model("customer-api"),
+        executionAuth: { status: "authenticated", type: "api_key" },
+      },
+    ];
+    let answering = true;
+    const load = yield* makeOpenCode2ModelLoader(
+      Effect.suspend(() => (answering ? Effect.succeed(live) : Effect.never)),
+    );
+    const initial = yield* Effect.forkChild(load);
+    yield* TestClock.adjust("1 second");
+    NodeAssert.deepEqual(yield* Fiber.join(initial), live);
+    answering = false;
+    const refresh = yield* Effect.forkChild(load);
+    yield* TestClock.adjust("2 minutes");
+    NodeAssert.deepEqual(yield* Fiber.join(refresh), [
+      { ...live[0], executionAuth: { status: "unknown" } },
+    ]);
+  }),
+);
+
+it.effect(
+  "publishes changed authentication when an integration changes without changing models",
+  () =>
+    Effect.gen(function* () {
+      let listed: ReadonlyArray<OpenCode2Model> = [
+        { ...model("same-model"), executionAuth: { status: "authenticated", type: "api_key" } },
+      ];
+      const events = yield* Queue.unbounded<{ readonly type: string }>();
+      const watch = yield* makeOpenCode2CatalogWatch();
+      const seen: Array<ReadonlyArray<OpenCode2Model> | undefined> = [];
+      yield* Stream.runForEach(watch.changes, (catalog) =>
+        Effect.sync(() => seen.push(catalog)),
+      ).pipe(Effect.forkScoped);
+      yield* watch.follow(
+        "server",
+        Effect.succeed(Stream.fromQueue(events)),
+        Effect.sync(() => listed),
+      );
+      yield* TestClock.adjust("1 second");
+      listed = [
+        { ...model("same-model"), executionAuth: { status: "authenticated", type: "oauth" } },
+      ];
+      yield* Queue.offer(events, { type: "integration.updated" });
+      yield* TestClock.adjust("1 second");
+      NodeAssert.deepEqual(seen.at(-1), listed);
+    }),
+);
+
 it.effect("publishes the catalog OpenCode lists after its startup snapshot had settled", () =>
   Effect.gen(function* () {
     const startup = [model("startup-only")];

@@ -15,6 +15,22 @@ const MODELS_BODY = `{"location":{"directory":"/project"},"data":[{"id":"step-5-
 
 const PROVIDERS_BODY = `{"location":{"directory":"/project"},"data":[{"id":"opencode-go","integrationID":"opencode-go","name":"OpenCode Go","activation":"enabled","package":"@opencode/ai/providers/openai-compatible","settings":{"apiKey":"sk-demo-not-real","baseURL":"http://127.0.0.1:48990/v1","provider":"opencode-go"}},{"id":"opencode","integrationID":"opencode","name":"OpenCode Zen","activation":"enabled","package":"@opencode/ai/providers/openai-compatible","settings":{"apiKey":"public","baseURL":"https://opencode.ai/zen/v1"}}]}`;
 
+const integrationBody = (
+  connections: ReadonlyArray<
+    | { readonly type: "env"; readonly name: string }
+    | {
+        readonly type: "credential";
+        readonly id: string;
+        readonly label: string;
+        readonly method: "key" | "oauth" | "external";
+      }
+  >,
+) =>
+  JSON.stringify({
+    location: { directory: "/project" },
+    data: [{ id: "opencode-go", name: "OpenCode Go", methods: [], connections }],
+  });
+
 const PLUGINS_ACTIVATING_BODY =
   '{"_tag":"ServiceUnavailableError","message":"Location plugins did not finish activating","service":"plugin"}';
 
@@ -64,6 +80,151 @@ const readCatalog = (
   );
 
 describe("loadOpenCode2Catalog", () => {
+  it.effect("uses active OAuth instead of an inactive environment or catalog API key", () =>
+    Effect.gen(function* () {
+      const models = yield* readCatalog({
+        "/api/model": MODELS_BODY,
+        "/api/provider": PROVIDERS_BODY,
+        "/api/integration": integrationBody([
+          { type: "credential", id: "cred_oauth", label: "Owner", method: "oauth" },
+          { type: "env", name: "OPENAI_API_KEY" },
+        ]),
+      });
+      assert.deepStrictEqual(models[0]?.executionAuth, {
+        status: "authenticated",
+        type: "oauth",
+      });
+      assert.notInclude(JSON.stringify(models), "sk-demo-not-real");
+    }),
+  );
+
+  it.effect("preserves selected customer API routes with a known active key", () =>
+    Effect.gen(function* () {
+      const models = yield* readCatalog({
+        "/api/model": MODELS_BODY,
+        "/api/provider": PROVIDERS_BODY,
+        "/api/integration": integrationBody([
+          { type: "credential", id: "cred_api", label: "Customer API", method: "key" },
+          { type: "credential", id: "cred_old", label: "Inactive OAuth", method: "oauth" },
+        ]),
+      });
+      assert.deepStrictEqual(models[0]?.executionAuth, {
+        status: "authenticated",
+        type: "api_key",
+      });
+    }),
+  );
+
+  it.effect(
+    "preserves an explicit API endpoint only after excluding active credential overrides",
+    () =>
+      Effect.gen(function* () {
+        const models = yield* readCatalog({
+          "/api/model": MODELS_BODY,
+          "/api/provider": PROVIDERS_BODY,
+          "/api/integration": integrationBody([]),
+        });
+        assert.deepStrictEqual(models[0]?.executionAuth, {
+          status: "authenticated",
+          type: "api_key",
+        });
+        const unknown = yield* readCatalog({
+          "/api/model": MODELS_BODY,
+          "/api/provider": PROVIDERS_BODY,
+        });
+        assert.deepStrictEqual(unknown[0]?.executionAuth, { status: "unknown" });
+      }),
+  );
+
+  it.effect(
+    "recognizes a known local model endpoint without treating the OpenCode transport as local inference",
+    () =>
+      Effect.gen(function* () {
+        const models = yield* readCatalog({
+          "/api/model": MODELS_BODY.replaceAll("opencode-go", "lmstudio").replaceAll(
+            "sk-demo-not-real",
+            "",
+          ),
+          "/api/provider": PROVIDERS_BODY.replaceAll("opencode-go", "lmstudio").replaceAll(
+            "sk-demo-not-real",
+            "",
+          ),
+          "/api/integration": integrationBody([]),
+        });
+        assert.deepStrictEqual(models[0]?.executionAuth, {
+          status: "authenticated",
+          type: "local",
+        });
+        const transportOnly = yield* readCatalog({
+          "/api/model": MODELS_BODY.replaceAll("sk-demo-not-real", ""),
+          "/api/provider": PROVIDERS_BODY.replaceAll("sk-demo-not-real", ""),
+          "/api/integration": integrationBody([]),
+        });
+        assert.deepStrictEqual(transportOnly[0]?.executionAuth, { status: "unknown" });
+      }),
+  );
+
+  it.effect("keeps unsupported wrappers and variant-specific routes unknown", () =>
+    Effect.gen(function* () {
+      const unsupported = yield* readCatalog({
+        "/api/model": MODELS_BODY.replaceAll(
+          "@opencode/ai/providers/openai-compatible",
+          "@custom/unknown-wrapper",
+        ),
+        "/api/provider": PROVIDERS_BODY,
+        "/api/integration": integrationBody([]),
+      });
+      assert.deepStrictEqual(unsupported[0]?.executionAuth, { status: "unknown" });
+      const variant = yield* readCatalog({
+        "/api/model": MODELS_BODY.replace(
+          '"reasoningEffort":"low"',
+          '"reasoningEffort":"low","baseURL":"https://other.example/v1"',
+        ),
+        "/api/provider": PROVIDERS_BODY,
+        "/api/integration": integrationBody([]),
+      });
+      assert.deepStrictEqual(variant[0]?.executionAuth, { status: "unknown" });
+    }),
+  );
+
+  it.effect("does not advertise a key when request headers can override authentication", () =>
+    Effect.gen(function* () {
+      for (const [modelBody, providerBody] of [
+        [
+          MODELS_BODY.replace(
+            '"compatibility":',
+            '"headers":{"Authorization":"Bearer alternate-account"},"compatibility":',
+          ),
+          PROVIDERS_BODY,
+        ],
+        [
+          MODELS_BODY,
+          PROVIDERS_BODY.replace(
+            '"activation":',
+            '"headers":{"X-Api-Key":"alternate-account"},"activation":',
+          ),
+        ],
+        [
+          MODELS_BODY.replace(
+            '"id":"low","settings":',
+            '"id":"low","headers":{"authorization":"Bearer alternate-account"},"settings":',
+          ),
+          PROVIDERS_BODY,
+        ],
+      ] as const) {
+        const models = yield* readCatalog({
+          "/api/model": modelBody,
+          "/api/provider": providerBody,
+          "/api/integration": integrationBody([
+            { type: "credential", id: "cred_api", label: "Customer API", method: "key" },
+          ]),
+        });
+        assert.deepStrictEqual(models[0]?.executionAuth, { status: "unknown" });
+        assert.notInclude(JSON.stringify(models), "alternate-account");
+      }
+    }),
+  );
+
   it.effect("names the provider each listed model came from", () =>
     Effect.gen(function* () {
       const models = yield* readCatalog({

@@ -401,7 +401,7 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                     subtitle={managedSubtitle(
                       "helperTextGenerationEnabled",
                       gt(
-                        "Allow automatic titles and requested text helpers to use the configured accounts' quota or API billing. Off keeps titles local. Choose helper models in web or desktop settings; providers never switch automatically.",
+                        "Allow automatic titles and requested text helpers to use the configured accounts' quota or API billing. Choosing a new managed ChatGPT account turns this off until you enable it again. Off keeps titles local. Choose helper models in web or desktop settings; providers never switch automatically.",
                       ),
                     )}
                     value={uniform("helperTextGenerationEnabled")}

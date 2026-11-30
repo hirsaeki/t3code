@@ -71,6 +71,7 @@ const removedEnvironmentKeys = new Set([
   "CLOUDSDK_CORE_PROJECT",
   "AGY_ACP_CCPA_PROJECT",
   "AGY_ACP_ENABLE_OAUTH",
+  "AGY_ADC_AUTH",
   "GEMINI_HOME",
   "AGY_ACP_FORCE_FILE_STORAGE",
   "AGY_CLI_DISABLE_AUTO_UPDATE",
@@ -107,6 +108,14 @@ const ANTIGRAVITY_PERSONAL_AUTH: AntigravityAuthConfig = {
 
 export function antigravityAuthUsesBrowser(authMethod: AntigravityAuthMethod): boolean {
   return authMethod === "oauth-personal" || authMethod === "oauth-business";
+}
+
+export function antigravityAuthAllowsAppPrompts(authMethod: string | undefined): boolean {
+  return (
+    authMethod === "gemini-api-key" ||
+    authMethod === "agent-platform" ||
+    authMethod === "oauth-business"
+  );
 }
 
 export function antigravityAuthLabel(authMethod: AntigravityAuthMethod): string {

@@ -500,6 +500,7 @@ export function layerWithRegistry<Error>(
   const layerProviderTurnControlServiceProvided = ProviderTurnControlService.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
+        layerProvidedRegistry,
         layerEventSinkProvided,
         McpAppModelContext.layerEmpty,
         layerStores,

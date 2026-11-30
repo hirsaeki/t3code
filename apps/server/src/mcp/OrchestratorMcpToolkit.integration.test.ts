@@ -137,7 +137,10 @@ function makeProviderSnapshot(input: {
     installed: true,
     version: "test",
     status: "ready",
-    auth: { status: "authenticated" },
+    auth: {
+      status: "authenticated",
+      type: input.driver === "antigravity" ? "gemini-api-key" : "api_key",
+    },
     checkedAt: "2026-06-17T00:00:00.000Z",
     models: [
       {

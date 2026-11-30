@@ -70,6 +70,7 @@ describe("Antigravity process environment", () => {
       GOOGLE_GENAI_USE_VERTEXAI: "true",
       AGY_ACP_CCPA_PROJECT: "do-not-use-consumer-project",
       AGY_ACP_ENABLE_OAUTH: "1",
+      agy_adc_auth: "true",
       GEMINI_HOME: "/shared-gemini-home",
       gemini_home: "/alias-shared-home",
       AGY_ACP_FORCE_FILE_STORAGE: "0",

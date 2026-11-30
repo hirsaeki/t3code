@@ -192,6 +192,7 @@ import {
 import * as ServerConfig from "../../config.ts";
 import * as PortScanner from "../../preview/PortScanner.ts";
 import * as ProcessRunner from "../../processRunner.ts";
+import * as ClaudeExecutionAuth from "../../provider/ClaudeExecutionAuth.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import { spawnAndCollect } from "@t3tools/provider-core/server/snapshotProbe";
@@ -839,9 +840,13 @@ export class ClaudeAgentSdkQueryRunnerError extends Schema.TaggedError<ClaudeAge
   {
     method: Schema.String,
     cause: Schema.Defect(),
+    executionAuthReason: Schema.optional(ClaudeExecutionAuth.ClaudeExecutionAuthReason),
   },
 ) {
   override get message(): string {
+    if (this.executionAuthReason !== undefined) {
+      return ClaudeExecutionAuth.claudeExecutionAuthMessage(this.executionAuthReason);
+    }
     return "Claude Agent SDK query failed.";
   }
 }
@@ -996,7 +1001,13 @@ const isProviderAdapterRollbackThreadError = Schema.is(
 function queryRunnerError(cause: unknown, method: string): ClaudeAgentSdkQueryRunnerError {
   return isClaudeAgentSdkQueryRunnerError(cause)
     ? cause
-    : new ClaudeAgentSdkQueryRunnerError({ cause, method });
+    : new ClaudeAgentSdkQueryRunnerError({
+        cause,
+        method,
+        ...(ClaudeExecutionAuth.isClaudeExecutionAuthError(cause)
+          ? { executionAuthReason: cause.reason }
+          : {}),
+      });
 }
 
 const CLAUDE_PROCESS_EXIT_ERROR_CLASSES: ReadonlySet<unknown> = new Set([
@@ -1625,6 +1636,7 @@ export const layerQueryRunner: Layer.Layer<
   | Path.Path
   | PortScanner.PortDiscovery
   | ProviderEventLoggers.ProviderEventLoggers
+  | ClaudeExecutionAuth.ClaudeExecutionAuth
 > = Layer.effect(
   ClaudeAgentSdkQueryRunner,
   Effect.gen(function* () {
@@ -1639,6 +1651,7 @@ export const layerQueryRunner: Layer.Layer<
     const hostEnvironment = yield* HostProcess.Environment;
     const portDiscovery = yield* PortScanner.PortDiscovery;
     const processRunner = yield* ProcessRunner.make();
+    const executionAuth = yield* ClaudeExecutionAuth.ClaudeExecutionAuth;
     const readProcessTable = processRunner
       .run({ command: "ps", args: ["-A", "-o", "pid=,ppid=,pgid=,lstart="], timeout: "5 seconds" })
       .pipe(
@@ -1738,6 +1751,9 @@ export const layerQueryRunner: Layer.Layer<
           [PortScanner.AGENT_THREAD_ENV]: input.threadId,
         },
       };
+      const executionRoute = yield* executionAuth
+        .check(queryOptions)
+        .pipe(Effect.mapError((cause) => queryRunnerError(cause, "executionAuth")));
       // The SDK can prepend a scope wrapper to native binaries; script entries run through node.
       const binaryPath = queryOptions.pathToClaudeCodeExecutable;
       const launch =
@@ -1837,6 +1853,9 @@ export const layerQueryRunner: Layer.Layer<
           Effect.tap((queryRuntime) =>
             restore(
               Effect.gen(function* () {
+                yield* executionAuth
+                  .checkRuntime(executionRoute, () => queryRuntime.accountInfo())
+                  .pipe(Effect.mapError((cause) => queryRunnerError(cause, "executionAuth")));
                 if (mcpServers !== undefined) {
                   const timedOut = (phase: ClaudeMcpRegistrationTimeoutError["phase"]) => () =>
                     Effect.logWarning("orchestration-v2.claude-mcp-registration-timeout", {
@@ -1993,16 +2012,23 @@ export const layerQueryRunner: Layer.Layer<
           ),
         ),
         offer: (message, onQueued) =>
-          Effect.uninterruptibleMask((restore) =>
-            restore(Queue.offer(promptQueue, message)).pipe(
-              Effect.tap(() =>
-                Effect.sync(() => {
-                  descendants?.work();
-                  onQueued?.();
-                }),
+          executionAuth.check(queryOptions).pipe(
+            Effect.flatMap((route) =>
+              executionAuth.checkRuntime(route, () => queryRuntime.accountInfo()),
+            ),
+            Effect.mapError((cause) => queryRunnerError(cause, "executionAuth")),
+            Effect.andThen(
+              Effect.uninterruptibleMask((restore) =>
+                restore(Queue.offer(promptQueue, message)).pipe(
+                  Effect.tap(() =>
+                    Effect.sync(() => {
+                      descendants?.work();
+                      onQueued?.();
+                    }),
+                  ),
+                ),
               ),
             ),
-          ).pipe(
             Effect.asVoid,
             Effect.tap(() =>
               logProtocolEvent({

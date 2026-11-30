@@ -122,13 +122,18 @@ function kiroCli(outputs: Record<string, CliOutput>, template?: unknown) {
 
 const check = (
   outputs: Record<string, CliOutput>,
-  options: { readonly template?: unknown; readonly settings?: KiroSettings } = {},
+  options: {
+    readonly template?: unknown;
+    readonly settings?: KiroSettings;
+    readonly environment?: NodeJS.ProcessEnv;
+  } = {},
 ) =>
   Effect.gen(function* () {
     const cli = kiroCli(outputs, options.template);
-    const snapshot = yield* checkKiroProviderStatus(options.settings ?? settings, {}).pipe(
-      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, cli.spawner),
-    );
+    const snapshot = yield* checkKiroProviderStatus(
+      options.settings ?? settings,
+      options.environment ?? {},
+    ).pipe(Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, cli.spawner));
     return { snapshot, invoked: cli.invoked };
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer)));
 
@@ -200,6 +205,24 @@ describe("KiroProvider", () => {
       // The version advisory is what the compatibility check and update UI read.
       assert.equal(snapshot.versionAdvisory?.currentVersion, "2.27.0");
       assert.isFalse(snapshot.versionAdvisory?.canUpdate);
+    }),
+  );
+
+  it.effect("does not treat an inactive API key as the effective browser account", () =>
+    Effect.gen(function* () {
+      const { snapshot } = yield* check(
+        {
+          "--version": { stdout: "kiro-cli 2.27.0\n", code: 0 },
+          "whoami --format json": {
+            stdout: '{"accountType":"BuilderId","email":"dev@example.com"}\n',
+            code: 0,
+          },
+        },
+        { environment: { KIRO_API_KEY: "ksk_inactive_fixture" } },
+      );
+      assert.equal(snapshot.auth.status, "authenticated");
+      assert.equal(snapshot.auth.type, "BuilderId");
+      assert.equal(snapshot.auth.email, "dev@example.com");
     }),
   );
 

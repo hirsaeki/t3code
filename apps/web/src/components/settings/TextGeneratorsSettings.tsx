@@ -28,6 +28,7 @@ import {
   type TextGeneratorPreset,
   textGeneratorBrand,
   textGeneratorDisplayName,
+  textGenerationPolicyDisabledReason,
 } from "../../textGenerators";
 import { getTextGenerationModelOptionsByInstance } from "../../modelSelection";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
@@ -612,6 +613,9 @@ function TextGenerationTaskPicker({
             selection.model,
           )}
           triggerClassName={SETTINGS_PICKER_TRIGGER_CLASSNAME}
+          getModelDisabledReason={(instanceId, model) =>
+            textGenerationPolicyDisabledReason(settings, providers, instanceId, model)
+          }
           onInstanceModelChange={(instanceId, model) =>
             updateSettings({ [settingKey]: pickModelSelection(selection, instanceId, model) })
           }

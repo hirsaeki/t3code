@@ -43,6 +43,20 @@ const encodeServerSettings = Schema.encodeSync(ServerSettings);
 const encodeServerSettingsPatch = Schema.encodeSync(ServerSettingsPatch);
 const decodeClaudeSettings = Schema.decodeUnknownSync(ClaudeSettings);
 
+describe("provider automation settings", () => {
+  it("defaults missing drivers to conservative and preserves explicit choices", () => {
+    expect(decodeServerSettings({}).providerAutomationRelaxed).toEqual({});
+    const providerAutomationRelaxed = { antigravity: true, claudeAgent: false };
+    const settings = decodeServerSettings({ providerAutomationRelaxed });
+    expect(decodeServerSettings(encodeServerSettings(settings)).providerAutomationRelaxed).toEqual(
+      providerAutomationRelaxed,
+    );
+    expect(() =>
+      decodeServerSettingsPatch({ providerAutomationRelaxed: { antigravity: "true" } }),
+    ).toThrow();
+  });
+});
+
 it("drops theme defaults from a client's settings patch", () => {
   expect(
     decodeClientServerSettingsPatch({

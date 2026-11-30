@@ -119,6 +119,7 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
     const managedAuth = {
       subscriptionSharing: true,
       profileId: saved.value.clientId,
+      executionIdentity: yield* runtime.auth.profileKey(saved.value),
       status: "authenticated" as const,
       type: "chatgpt",
       label: "ChatGPT",
@@ -182,30 +183,41 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
       Effect.catch(() =>
         runtime.auth.read.pipe(
           Effect.orElseSucceed(() => Option.none()),
-          Effect.map((current) => ({
-            ...base,
-            installed: true,
-            version: executable.value.version,
-            models: [],
-            auth: {
-              status:
-                Option.isSome(current) && current.value.scopes.includes("chatgpt.tokens.use.direct")
-                  ? ("authenticated" as const)
-                  : ("unauthenticated" as const),
-              label: "ChatGPT",
-              ...(Option.isSome(current) &&
-              current.value.scopes.includes("chatgpt.tokens.use.direct")
-                ? { subscriptionSharing: true, profileId: current.value.clientId }
-                : {}),
-              ...(Option.isSome(current) && current.value.email?.trim()
-                ? { email: current.value.email.trim() }
-                : {}),
-            },
-            ...(Option.isSome(current) && current.value.scopes.includes("chatgpt.tokens.use.direct")
-              ? { usageLimits }
-              : {}),
-            message: "Could not check Codex right now. Retry, or reconnect in provider settings.",
-          })),
+          Effect.flatMap((current) =>
+            Effect.gen(function* () {
+              return {
+                ...base,
+                installed: true,
+                version: executable.value.version,
+                models: [],
+                auth: {
+                  status:
+                    Option.isSome(current) &&
+                    current.value.scopes.includes("chatgpt.tokens.use.direct")
+                      ? ("authenticated" as const)
+                      : ("unauthenticated" as const),
+                  label: "ChatGPT",
+                  ...(Option.isSome(current) &&
+                  current.value.scopes.includes("chatgpt.tokens.use.direct")
+                    ? {
+                        subscriptionSharing: true,
+                        profileId: current.value.clientId,
+                        executionIdentity: yield* runtime.auth.profileKey(current.value),
+                      }
+                    : {}),
+                  ...(Option.isSome(current) && current.value.email?.trim()
+                    ? { email: current.value.email.trim() }
+                    : {}),
+                },
+                ...(Option.isSome(current) &&
+                current.value.scopes.includes("chatgpt.tokens.use.direct")
+                  ? { usageLimits }
+                  : {}),
+                message:
+                  "Could not check Codex right now. Retry, or reconnect in provider settings.",
+              };
+            }),
+          ),
         ),
       ),
       Effect.scoped,

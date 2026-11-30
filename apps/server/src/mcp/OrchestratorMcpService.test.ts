@@ -1591,6 +1591,7 @@ describe("OrchestratorMcpService provider resolution", () => {
     readonly driver: ProviderDriverKind;
     readonly model?: string;
     readonly enabled?: boolean;
+    readonly auth?: ServerProvider["auth"];
   }): ServerProvider => ({
     instanceId: input.instanceId,
     driver: input.driver,
@@ -1598,7 +1599,14 @@ describe("OrchestratorMcpService provider resolution", () => {
     installed: input.enabled !== false,
     version: input.enabled === false ? null : "test",
     status: input.enabled === false ? "disabled" : "ready",
-    auth: { status: input.enabled === false ? "unknown" : "authenticated" },
+    auth: input.auth ?? {
+      status: input.enabled === false ? "unknown" : "authenticated",
+      ...(input.enabled === false
+        ? {}
+        : {
+            type: input.driver === "antigravity" ? "gemini-api-key" : "api_key",
+          }),
+    },
     ...(input.enabled === false ? { message: "Provider is disabled in T3 Code settings." } : {}),
     checkedAt: "2026-09-13T00:00:00.000Z",
     models:
@@ -2343,6 +2351,7 @@ describe("OrchestratorMcpService provider resolution", () => {
       name: slug,
       isCustom: false,
       capabilities: null,
+      executionAuth: { status: "authenticated" as const, type: "api_key" },
       ...extra,
     });
     const opencodeSlugs = Array.from(
@@ -2643,7 +2652,13 @@ describe("OrchestratorMcpService provider resolution", () => {
             skills: [],
             models: [
               ...machineModels,
-              { slug: model, name: "Medium Local", isCustom: false, capabilities: null },
+              {
+                slug: model,
+                name: "Medium Local",
+                isCustom: false,
+                capabilities: null,
+                executionAuth: { status: "authenticated", type: "local" },
+              },
             ],
           },
         ],
@@ -2925,6 +2940,115 @@ describe("OrchestratorMcpService provider resolution", () => {
         ),
         Effect.scoped,
       ),
+  );
+
+  it.effect.each([
+    { driver: "antigravity", type: "oauth-personal", subscriptionSharing: false },
+    { driver: "antigravity", type: "terminal-login", subscriptionSharing: false },
+    { driver: "codex", type: "chatgpt", subscriptionSharing: true },
+    { driver: "opencode", type: "oauth", subscriptionSharing: false },
+    { driver: "pi", type: "pi", subscriptionSharing: false },
+  ] as const)("refuses $driver $type delegation even with the override enabled", (route) =>
+    Effect.gen(function* () {
+      const restrictedId = ProviderInstanceId.make("restricted-provider");
+      const alternativeId = ProviderInstanceId.make("api-alternative");
+      const auth: ServerProvider["auth"] = {
+        status: "authenticated",
+        type: route.type,
+        ...(route.subscriptionSharing
+          ? {
+              subscriptionSharing: true,
+              executionIdentity: "current-account",
+            }
+          : {}),
+      };
+      const restricted: ServerProvider = {
+        ...providerSnapshot({
+          instanceId: restrictedId,
+          driver: ProviderDriverKind.make(route.driver),
+          model: "blocked-model",
+          auth,
+        }),
+        models: [
+          {
+            slug: "blocked-model",
+            name: "Blocked model",
+            isCustom: false,
+            capabilities: null,
+            ...(route.driver === "opencode" ? { executionAuth: auth } : {}),
+          },
+        ],
+      };
+      let parent = parentProjection([]);
+      const dependencies = Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        Layer.mock(ThreadManagementService.ThreadManagementService)({
+          hasReceipt: () => Effect.succeed(false),
+          getThreadRecords: () => Effect.succeed(parent),
+          isProviderInstanceEnabledForProject: () => Effect.succeed(true),
+        }),
+        ServerSettings.layerTest({ providerAutomationRelaxed: { [route.driver]: true } }),
+        providerRegistryLayer([
+          providerSnapshot({
+            instanceId: codexInstanceId,
+            driver: ProviderDriverKind.make("codex"),
+            model: "gpt-5.4",
+          }),
+          restricted,
+          providerSnapshot({
+            instanceId: alternativeId,
+            driver: ProviderDriverKind.make(route.driver),
+            model: "api-model",
+          }),
+        ]),
+        adapterRegistryLayer([codexInstanceId, restrictedId, alternativeId]),
+        Layer.mock(ProjectService.ProjectService)({ getById: () => Effect.succeedNone }),
+        Layer.mock(SecretRequests.SecretRequests)({}),
+        Layer.mock(RemoteDelegation.RemoteDelegation)({}),
+        Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+      );
+      yield* Effect.gen(function* () {
+        const service = yield* OrchestratorMcpService.OrchestratorMcpService;
+        const capabilities = yield* service.capabilities(scope);
+        const offered = capabilities.providers.find(
+          (entry) => entry.providerInstanceId === restrictedId,
+        );
+        assert.isFalse(offered?.canRunChildTask);
+        assert.isFalse(offered?.canRunCrossProviderChildTask);
+        assert.isAbove(offered!.constraints.length, 0);
+        const refused = yield* service
+          .delegateTask(scope, {
+            task: "Review this change.",
+            target: { providerInstanceId: restrictedId, model: "blocked-model" },
+            mode: "async",
+            clientRequestId: `policy-${route.driver}-${route.type}`,
+          })
+          .pipe(Effect.flip);
+        assert.equal(refused.code, "provider_unavailable");
+        assert.include(refused.message, restrictedId);
+        if (route.driver === "antigravity") {
+          const byDriver = yield* service
+            .delegateTask(scope, {
+              task: "Review this change.",
+              target: { driverKind: ProviderDriverKind.make("antigravity") },
+              mode: "async",
+              clientRequestId: `policy-driver-${route.type}`,
+            })
+            .pipe(Effect.flip);
+          assert.equal(byDriver.code, "provider_unavailable");
+          assert.include(byDriver.message, restrictedId);
+        }
+        parent = parentProjection([], { instanceId: restrictedId, model: "blocked-model" });
+        const sourceCapabilities = yield* service.capabilities({
+          ...scope,
+          thread: { ...scope.thread!, providerInstanceId: restrictedId },
+        });
+        assert.isFalse(sourceCapabilities.features.appOwnedSubagents);
+        assert.isFalse(sourceCapabilities.features.batchThreadCreation);
+        assert.isTrue(sourceCapabilities.features.cancellation);
+      }).pipe(Effect.provide(layerOrchestratorService.pipe(Layer.provide(dependencies))));
+    }),
   );
 
   it.effect("rejects delegation to a provider without a registered adapter", () =>

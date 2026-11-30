@@ -2828,9 +2828,9 @@ describe("AntigravityAdapterV2 runtime mode ceiling", () => {
 });
 
 describe("AntigravityAdapterV2 session system prompt", () => {
-  it.effect.each(["1.5.0"])(
-    "carries PR linking once per turn on %s, which does not advertise a system prompt append",
-    (agentVersion) =>
+  it.effect.each([undefined, "oauth-personal", "gemini-api-key"] as const)(
+    "%s authenticates the selected route before forwarding the appropriate direct prompt",
+    (authMethod) =>
       Effect.gen(function* () {
         const childProcessSpawner = yield* ChildProcessSpawner.ChildProcessSpawner;
         const fileSystem = yield* FileSystem.FileSystem;
@@ -2846,6 +2846,7 @@ describe("AntigravityAdapterV2 session system prompt", () => {
         const instanceId = ProviderInstanceId.make("antigravity-system-prompt-test");
         const adapter = yield* makeAntigravityAdapterV2({
           instanceId,
+          ...(authMethod === undefined ? {} : { authMethod }),
           selfInvocation: yield* resolveSelfInvocation(),
           makeRuntime: (input) =>
             makeAntigravityAcpRuntime({
@@ -2857,9 +2858,10 @@ describe("AntigravityAdapterV2 session system prompt", () => {
                 cwd: input.cwd,
                 env: {
                   T3_ACP_ANTIGRAVITY: "1",
-                  T3_ACP_AGENT_VERSION: agentVersion,
+                  T3_ACP_AGENT_VERSION: "1.5.0",
                   T3_ACP_REQUEST_LOG_PATH: requestLog,
                   T3_ACP_HANG_PROMPT_FOREVER: "1",
+                  ...(authMethod === "gemini-api-key" ? { GEMINI_API_KEY: "fixture-key" } : {}),
                 },
               },
             }).pipe(
@@ -2934,21 +2936,39 @@ describe("AntigravityAdapterV2 session system prompt", () => {
               text: "open a PR",
               attachments: [],
             },
+            appContext: [{ key: "mcp_app_fixture", text: "App-authored context fixture" }],
             modelSelection,
             runtimePolicy,
           })
           .pipe(Effect.forkScoped);
         const sent = JSON.stringify((yield* Deferred.await(promptReceived)).prompt);
-        const sessionNew = (yield* fileSystem.readFileString(requestLog))
+        const requests = (yield* fileSystem.readFileString(requestLog))
           .trim()
           .split("\n")
-          .map((line) => JSON.parse(line) as { method?: string; params?: { _meta?: unknown } })
-          .find((request) => request.method === "session/new");
+          .map(
+            (line) =>
+              JSON.parse(line) as {
+                method?: string;
+                params?: { _meta?: unknown; methodId?: string };
+              },
+          );
+        const sessionNew = requests.find((request) => request.method === "session/new");
         const append = JSON.stringify(sessionNew?.params?._meta ?? null);
-        // Identity stays per turn either way.
-        assert.include(sent, "through the Antigravity harness, as gemini-test-low");
+        const authenticateIndex = requests.findIndex((request) => request.method === "auth/login");
+        assert.isAtLeast(authenticateIndex, 0);
+        assert.isBelow(
+          authenticateIndex,
+          requests.findIndex((request) => request.method === "session/new"),
+        );
+        assert.equal(requests[authenticateIndex]?.params?.methodId, authMethod ?? "oauth-personal");
         assert.notInclude(append, "systemPrompt");
-        assert.include(sent, "<pull_request_linking>");
+        if (authMethod === undefined || authMethod === "oauth-personal") {
+          assert.equal(sent, JSON.stringify([{ type: "text", text: "open a PR" }]));
+        } else {
+          assert.include(sent, "through the Antigravity harness, as gemini-test-low");
+          assert.include(sent, "<pull_request_linking>");
+          assert.include(sent, "App-authored context fixture");
+        }
       }).pipe(Effect.provide(layerSession)),
   );
 });

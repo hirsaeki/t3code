@@ -4,6 +4,19 @@ import * as NodePath from "node:path";
 const argv = process.argv.slice(2);
 const args = argv.join(" ");
 
+if (argv[0] === "auth" && argv[1] === "status") {
+  process.stdout.write(
+    JSON.stringify({
+      loggedIn: true,
+      authMethod: process.env.T3_FAKE_CLAUDE_AUTH_METHOD ?? "api_key",
+    }),
+  );
+  process.exit(0);
+}
+if (process.env.T3_FAKE_CLAUDE_INFERENCE_LOG) {
+  NodeFS.appendFileSync(process.env.T3_FAKE_CLAUDE_INFERENCE_LOG, "inference\n");
+}
+
 function fail(message, code) {
   process.stderr.write(message + "\n");
   process.exit(code);

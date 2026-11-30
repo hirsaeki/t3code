@@ -41,6 +41,7 @@ import { readClaudeLaunchArgSettings } from "../orchestration-v2/Adapters/Claude
 import { resolveAttachmentPath } from "../attachmentStore.ts";
 import * as ServerConfig from "../config.ts";
 import { makePrivateFiles } from "../auth/privateFile.ts";
+import * as ClaudeExecutionAuth from "../provider/ClaudeExecutionAuth.ts";
 
 const CLAUDE_TIMEOUT_MS = 180_000;
 /** `--tools` takes bare names; patterns go in the allow list. */
@@ -139,6 +140,7 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
   const path = yield* Path.Path;
   const serverConfig = yield* ServerConfig.ServerConfig;
   const { restrictPrivatePath, writePrivateFile } = yield* makePrivateFiles();
+  const executionAuth = yield* ClaudeExecutionAuth.make();
   const claudeEnvironment = yield* makeClaudeEnvironment(claudeSettings, environment);
   const scopedModelCatalog = modelCatalog.pipe(
     Effect.map((catalog) => scopeClaudeModelCatalog(catalog, claudeSettings.customModels)),
@@ -334,6 +336,24 @@ export const makeClaudeTextGeneration = Effect.fn("makeClaudeTextGeneration")(fu
     ) {
       const streamJson = withImages && imageStdin !== undefined;
       const stdin = streamJson ? imageStdin : prompt;
+      yield* executionAuth
+        .check({
+          pathToClaudeCodeExecutable: claudeSettings.binaryPath || "claude",
+          env: claudeEnvironment,
+          cwd: workingDirectory,
+          settings: settingsArgument,
+          ...(investigate ? { settingSources: [] } : {}),
+        })
+        .pipe(
+          Effect.mapError(
+            (cause) =>
+              new TextGenerationError({
+                operation,
+                detail: ClaudeExecutionAuth.claudeExecutionAuthMessage(cause.reason),
+                cause,
+              }),
+          ),
+        );
       const managedMcpConfig = yield* hasClaudeManagedMcpConfig();
       const spawnCommand = yield* resolveSpawnCommand(
         claudeSettings.binaryPath || "claude",

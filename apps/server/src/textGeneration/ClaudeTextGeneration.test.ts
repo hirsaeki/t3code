@@ -48,7 +48,7 @@ function makeFakeClaudeBinary(dir: string, lifecyclePort?: number) {
       source:
         lifecyclePort === undefined
           ? source
-          : `process.on("SIGTERM", () => {}); ${processProbeSource(lifecyclePort)}`,
+          : `if (process.argv.includes("auth")) { process.stdout.write('{"loggedIn":true,"authMethod":"api_key"}'); process.exit(0); } process.on("SIGTERM", () => {}); ${processProbeSource(lifecyclePort)}`,
     });
     return binDir;
   });
@@ -72,6 +72,8 @@ function withFakeClaudeEnv<A, E, R>(
     settingsLog?: string;
     settingsPathLog?: string;
     settingsMustContain?: string;
+    authMethod?: string;
+    inferenceLog?: string;
     claudeConfig?: Partial<ClaudeSettings>;
   },
   effectFn: (textGeneration: TextGeneration.TextGeneration["Service"]) => Effect.Effect<A, E, R>,
@@ -100,6 +102,8 @@ function withFakeClaudeEnv<A, E, R>(
       T3_FAKE_CLAUDE_SETTINGS_PATH_LOG: input.settingsPathLog,
       T3_FAKE_CLAUDE_SETTINGS_MUST_CONTAIN: input.settingsMustContain,
       T3_FAKE_CLAUDE_CONFIG_DIR_MUST_BE: input.configDirMustBe,
+      T3_FAKE_CLAUDE_AUTH_METHOD: input.authMethod,
+      T3_FAKE_CLAUDE_INFERENCE_LOG: input.inferenceLog,
     };
     const environment: NodeJS.ProcessEnv = {
       ...Object.fromEntries(
@@ -135,6 +139,35 @@ const reviewGuideInput = {
 };
 
 it.layer(layerClaudeTextGenerationTest)("ClaudeTextGeneration", (it) => {
+  it.effect.each(["claude.ai", "oauth_token", "unknown"])(
+    "does not invoke helper inference with %s authentication",
+    (authMethod) =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped();
+        const inferenceLog = path.join(dir, "inference.log");
+        yield* withFakeClaudeEnv({ output: "{}", authMethod, inferenceLog }, (textGeneration) =>
+          Effect.gen(function* () {
+            const error = yield* textGeneration
+              .generateThreadTitle({
+                cwd: process.cwd(),
+                message: "Name this thread",
+                modelSelection: {
+                  instanceId: ProviderInstanceId.make("claudeAgent"),
+                  model: SYNTHETIC_CLAUDE_STANDARD_MODEL,
+                },
+              })
+              .pipe(Effect.flip);
+            expect(error.detail).toContain(
+              authMethod === "unknown" ? "could not be verified" : "subscription credentials",
+            );
+          }),
+        );
+        expect(yield* fs.exists(inferenceLog)).toBe(false);
+      }),
+  );
+
   it.effect("reads a relative settings path for a review guide from the project folder", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;

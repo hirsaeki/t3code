@@ -759,6 +759,8 @@ export interface AcpAdapterV2Flavor {
    * fail before `session/prompt`.
    */
   readonly supportsImagePrompts?: boolean;
+  /** False when direct prompts must omit app-authored instructions and synthetic context. */
+  readonly includePromptInstructions?: boolean;
   /**
    * True when this session's native system prompt carries T3's PR-linking instructions, so
    * turns omit them. Must use the same negotiated check that sent them on session setup.
@@ -9358,17 +9360,20 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           const compactionMarker = (yield* Ref.get(compactionMarkers)).get(sessionId);
           const deliveredContext = (yield* Ref.get(deliveredAppContext)).get(sessionId);
           const appContextEntries = unsentAcpAppContext(
-            turnInput.appContext,
+            flavor.includePromptInstructions === false ? undefined : turnInput.appContext,
             deliveredContext,
             isNativeSlashCommand,
           );
-          const text = t3AcpPromptWithInstructions({
-            prompt: messageText,
-            state: instructionState,
-            ...(previousInstructionState === undefined || compactionMarker !== undefined
-              ? {}
-              : { previousState: previousInstructionState }),
-          });
+          const text =
+            flavor.includePromptInstructions === false
+              ? messageText
+              : t3AcpPromptWithInstructions({
+                  prompt: messageText,
+                  state: instructionState,
+                  ...(previousInstructionState === undefined || compactionMarker !== undefined
+                    ? {}
+                    : { previousState: previousInstructionState }),
+                });
           const sessionSetup = yield* Ref.get(activeSessionSetup);
           const runtimeInstructions = buildRuntimeInstructions({
             agentFeedback: instructionState.hasT3Mcp ? (turnInput.agentFeedback ?? "off") : "off",
@@ -9381,6 +9386,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           });
           // The agent keeps its own history, so resend only after compaction or when the text changes.
           const sendRuntimeInstructions =
+            flavor.includePromptInstructions !== false &&
             !isNativeSlashCommand &&
             (compactionMarker !== undefined ||
               (yield* Ref.get(promptRuntimeInstructions)).get(sessionId) !== runtimeInstructions);
@@ -10218,7 +10224,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                     context.appContextOffered ??
                     (yield* Ref.get(deliveredAppContext)).get(context.nativeThreadId);
                   const appContextEntries = unsentAcpAppContext(
-                    turnInput.appContext,
+                    flavor.includePromptInstructions === false ? undefined : turnInput.appContext,
                     seenAppContext,
                     isNativeSlashCommand,
                   );
@@ -10641,7 +10647,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 context.appContextOffered ??
                 (yield* Ref.get(deliveredAppContext)).get(context.nativeThreadId);
               const appContextEntries = unsentAcpAppContext(
-                turnInput.appContext,
+                flavor.includePromptInstructions === false ? undefined : turnInput.appContext,
                 seenAppContext,
                 isNativeSlashCommand,
               );

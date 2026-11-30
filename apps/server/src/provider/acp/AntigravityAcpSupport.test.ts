@@ -79,11 +79,16 @@ describe("Antigravity release gates", () => {
       };
       // Helpers send no append.
       expect(antigravitySessionMeta(initialize)).toBeUndefined();
-      expect(antigravitySessionMeta(initialize, "<pull_request_linking/>")).toEqual(
-        advertisedAppend
-          ? { antigravity: { systemPrompt: { append: "<pull_request_linking/>" } } }
-          : undefined,
-      );
+      for (const auth of [undefined, "oauth-personal"] as const) {
+        expect(antigravitySessionMeta(initialize, "<pull_request_linking/>", auth)).toBeUndefined();
+      }
+      for (const auth of ["gemini-api-key", "agent-platform", "oauth-business"] as const) {
+        expect(antigravitySessionMeta(initialize, "<pull_request_linking/>", auth)).toEqual(
+          advertisedAppend
+            ? { antigravity: { systemPrompt: { append: "<pull_request_linking/>" } } }
+            : undefined,
+        );
+      }
       expect(antigravityClientInfo()).toMatchObject({ name: "t3-code", title: "T3 Code" });
     },
   );

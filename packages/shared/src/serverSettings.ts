@@ -287,6 +287,53 @@ function patchedIdleCompaction(
   return globalIdleCompaction(current) === "off" ? "off" : "onReturn";
 }
 
+function managedHelperRoutes(settings: ServerSettings): ReadonlySet<string> {
+  const routes = new Set<string>();
+  const add = (purpose: string, selection: ModelSelection) => {
+    const instance = settings.providerInstances[selection.instanceId];
+    if (
+      instance?.driver === "codex" &&
+      Predicate.hasProperty(instance.config, "setupMode") &&
+      instance.config.setupMode === "managed"
+    ) {
+      routes.add(`${purpose}:${selection.instanceId}`);
+    }
+  };
+  const scopes: ReadonlyArray<ProjectSettingsOverrides | undefined> = [
+    undefined,
+    ...Object.values(settings.projectSettingsOverrides),
+  ];
+  for (const scope of scopes) {
+    const text = scope?.textGenerationModelSelection ?? settings.textGenerationModelSelection;
+    const writer =
+      (scope?.sourceControlWriterModelSelection === undefined
+        ? settings.sourceControlWriterModelSelection
+        : scope.sourceControlWriterModelSelection) ?? text;
+    const review =
+      (scope?.reviewGuideModelSelection === undefined
+        ? settings.reviewGuideModelSelection
+        : scope.reviewGuideModelSelection) ?? writer;
+    add("text", text);
+    add("source-control", writer);
+    add("review", review);
+  }
+  add("transcript", resolveSpeechPostProcessingModelSelection(settings));
+  return routes;
+}
+
+/** Existing helper enablement applies to its configured accounts, not a newly selected account. */
+export function invalidateManagedHelperConsent(
+  current: ServerSettings,
+  next: ServerSettings,
+  explicitlyEnabled = false,
+): ServerSettings {
+  if (!next.helperTextGenerationEnabled || explicitlyEnabled) return next;
+  const before = managedHelperRoutes(current);
+  return [...managedHelperRoutes(next)].some((route) => !before.has(route))
+    ? { ...next, helperTextGenerationEnabled: false }
+    : next;
+}
+
 export function applyServerSettingsPatch(
   current: ServerSettings,
   rawPatch: ServerSettingsPatch,
@@ -570,7 +617,11 @@ export function applyServerSettingsPatch(
     backgroundActivityProfile: resolvedBackgroundActivity.profile,
   };
   if (!selectionPatch) {
-    return nextWithReplacements;
+    return invalidateManagedHelperConsent(
+      current,
+      nextWithReplacements,
+      patch.helperTextGenerationEnabled === true,
+    );
   }
 
   const instanceId = selectionPatch.instanceId ?? current.textGenerationModelSelection.instanceId;
@@ -582,10 +633,14 @@ export function applyServerSettingsPatch(
         patch: selectionPatch.options,
       });
 
-  return {
-    ...nextWithReplacements,
-    textGenerationModelSelection: createModelSelection(instanceId, model, options),
-  };
+  return invalidateManagedHelperConsent(
+    current,
+    {
+      ...nextWithReplacements,
+      textGenerationModelSelection: createModelSelection(instanceId, model, options),
+    },
+    patch.helperTextGenerationEnabled === true,
+  );
 }
 
 export function resolveModelPreferences(

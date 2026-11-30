@@ -1,8 +1,22 @@
 # Claude
 
-T3 Code uses Claude Code's login and configuration. Start with the default provider
-for one account; [provider setup](./install.md#providers) covers installation and
-shared provider settings.
+T3 Code embeds the Claude Agent SDK. Use an explicitly selected Anthropic API
+account or a supported cloud provider for this integration, including automatic
+helpers and background work. T3 checks the effective authentication before each
+dispatch; adding an API key to the environment does not prove that Claude is
+using it. Subscription OAuth and unverified authentication are rejected without
+switching accounts or billing. The provider policy toggle cannot waive this
+authentication boundary.
+
+Personal subscription use remains available through the unmodified Claude Code
+CLI on the environment's machine, with Anthropic's own sign-in flow. See
+[provider setup](./install.md#providers) for installation and shared settings.
+
+This distinction follows Anthropic's [authentication and credential rules](https://code.claude.com/docs/en/legal-and-compliance)
+and [Agent SDK setup guidance](https://code.claude.com/docs/en/agent-sdk/quickstart),
+reviewed on 2026-12-01. T3 currently pins Agent SDK 0.3.321 and runs the configured
+Claude Code executable. It does not verify the contractual rights of a custom
+endpoint's downstream service.
 
 ## Separate accounts or configurations
 
@@ -10,11 +24,11 @@ Use a separate Claude config directory for each account. This also works for nam
 presets that need different Claude settings or a router connection.
 
 Keep your existing account in the default directory. On the environment's machine,
-create the second login:
+create the second API-billed Console login:
 
 ```bash
 mkdir -p ~/.claude_personal
-CLAUDE_CONFIG_DIR=~/.claude_personal claude auth login
+CLAUDE_CONFIG_DIR=~/.claude_personal claude auth login --console
 ```
 
 Add another Claude instance in **Settings > Providers**:
@@ -64,9 +78,8 @@ When you return to a large thread after Claude's prompt cache expires, a
 next to the send button. While it is on, Enter summarizes the history first, then
 sends your message. Click the chip to switch it to **Keep** and keep the full
 history for that message. The mobile app shows the same chip, labelled with the
-token count: tap it to keep the full history for that message. The cache lasts about an hour on a Claude
-subscription and 5 minutes with an API key, Bedrock, or Vertex. See [commands and skills](./composer.md#commands-and-skills) for using
-composer commands.
+token count: tap it to keep the full history for that message. See
+[commands and skills](./composer.md#commands-and-skills) for using composer commands.
 
 **Compact idle threads** in **Settings > Providers > Advanced** controls this for threads
 over 200,000 tokens. Each Claude provider's settings can override it:
@@ -83,15 +96,15 @@ over 200,000 tokens. Each Claude provider's settings can override it:
 
 ## Usage limits
 
-If your Claude subscription runs out of usage mid-turn, the thread shows which
+If the selected account reaches a usage limit mid-turn, the thread shows which
 limit was reached and the remaining wait when Claude provides a reset time.
 Claude Code holds the turn until that window reopens, so it can keep showing as
 working. Wait for the reset, or stop the turn and continue later. The warning's
 timestamp shows when the displayed wait started.
 
 Manage any reset credits in Claude's own client. T3 does not extract Claude's OAuth
-credentials or offer reset-credit redemption. Native Claude SDK usage reporting and
-normal conversation authentication are unchanged.
+credentials or offer reset-credit redemption. Native SDK usage reporting remains
+available for supported authentication routes.
 
 ## Steering
 

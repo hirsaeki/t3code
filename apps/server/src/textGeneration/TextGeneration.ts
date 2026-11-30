@@ -4,18 +4,28 @@ import * as Layer from "effect/Layer";
 import type { ModelSelection, ProjectId, ProviderInstanceId } from "@t3tools/contracts";
 import {
   ProviderDriverKind,
+  providerExecutionDenial,
   isProviderTextGenerationCapable,
   resolveTextGenerationSelectionEnabled,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import {
+  resolveReviewGuideModelSelection,
+  resolveSourceControlWriterModelSelection,
+  resolveSpeechPostProcessingModelSelection,
+} from "@t3tools/shared/serverSettings";
 import * as ServerSettings from "../serverSettings.ts";
 import type { ProviderTextGeneration } from "@t3tools/provider-core/server/textGeneration";
 import { TextGenerationError } from "@t3tools/contracts";
 
 import * as ProviderInstallationGate from "../provider/ProviderInstallationGate.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
-import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
+import type {
+  ProviderInstance,
+  ProviderWorkspaceSnapshot,
+} from "@t3tools/provider-core/server/driver";
 import * as SourceControlProviderRegistry from "../sourceControl/SourceControlProviderRegistry.ts";
 import * as ThreadTitleLinks from "./ThreadTitleLinks.ts";
 import * as TextGenerators from "./TextGenerators.ts";
@@ -79,6 +89,7 @@ export const make = Effect.gen(function* () {
     operation: TextGenerationOp,
     selection: ModelSelection,
     projectId: ProjectId | null | undefined,
+    cwd: string,
     invoke: (
       service: ProviderTextGeneration,
       modelSelection: ModelSelection,
@@ -154,11 +165,111 @@ export const make = Effect.gen(function* () {
           "The selected helper provider cannot run this request. Choose a suitable provider explicitly in Settings; helper requests never switch accounts automatically.",
       });
     }
+    // Bind this helper attempt before it can wait for installation or credentials.
+    // The existing helper setting is the owner's consent; a later account is never substituted.
+    const checkExecution = Effect.fn("TextGeneration.checkExecution")(
+      function* (
+        expected: { readonly managed: boolean; readonly identity: string | undefined } | undefined,
+      ) {
+        const current = yield* serverSettings.getSettings;
+        const instance = yield* registry.getInstance(selection.instanceId);
+        if (
+          !instance?.enabled ||
+          !current.helperTextGenerationEnabled ||
+          !resolveTextGenerationSelectionEnabled(current, projectId ?? null, selection.instanceId)
+        ) {
+          return yield* new TextGenerationError({
+            operation,
+            detail: "The selected helper or its owner consent is no longer enabled.",
+          });
+        }
+        const managed = disallowedDriverReason(serverSettings.managedPolicy, instance.driverKind);
+        if (managed !== undefined)
+          return yield* new TextGenerationError({ operation, detail: managed });
+        if (instance.auth?.isChangingCredentials && (yield* instance.auth.isChangingCredentials)) {
+          return yield* new TextGenerationError({
+            operation,
+            detail: "The selected helper's sign-in is changing. Retry after it finishes.",
+          });
+        }
+        const snapshot: ProviderWorkspaceSnapshot = yield* instance.driverKind === "opencode" &&
+        instance.snapshotForCwd
+          ? instance.snapshotForCwd(cwd)
+          : instance.snapshot.refresh;
+        if (snapshot.workspaceModelsPending) {
+          return yield* new TextGenerationError({
+            operation,
+            detail: "The helper model's effective workspace authentication could not be verified.",
+          });
+        }
+        if (snapshot.auth.subscriptionSharing === true) {
+          const effective = resolveProjectSettings(current, projectId ?? null).settings;
+          const configured =
+            operation === "generateReviewGuide"
+              ? resolveReviewGuideModelSelection(effective, undefined, projectId ?? null)
+              : operation === "generateTranscriptionPostProcessing"
+                ? resolveSpeechPostProcessingModelSelection(effective)
+                : operation === "generateThreadTitle"
+                  ? effective.textGenerationModelSelection
+                  : resolveSourceControlWriterModelSelection(
+                      effective,
+                      undefined,
+                      projectId ?? null,
+                    );
+          if (configured.instanceId !== selection.instanceId) {
+            return yield* new TextGenerationError({
+              operation,
+              detail:
+                "This managed account is no longer the configured destination for this helper. Review the helper selection and submit a new request.",
+            });
+          }
+        }
+        const models = snapshot.workspaceModels
+          ? [...snapshot.workspaceModels, ...snapshot.models]
+          : snapshot.models;
+        const denial = providerExecutionDenial({
+          provider: snapshot,
+          origin: "helper",
+          helperConsent: current.helperTextGenerationEnabled,
+          relaxed: current.providerAutomationRelaxed[instance.driverKind] === true,
+          model: models.find((model) => model.slug === selection.model),
+        });
+        if (denial !== undefined)
+          return yield* new TextGenerationError({ operation, detail: denial });
+        if (
+          expected !== undefined &&
+          (expected.managed !== (snapshot.auth.subscriptionSharing === true) ||
+            expected.identity !== snapshot.auth.executionIdentity)
+        ) {
+          return yield* new TextGenerationError({
+            operation,
+            detail:
+              "The helper account changed while this request was waiting. Review the selected account and submit a new request.",
+          });
+        }
+        return {
+          managed: snapshot.auth.subscriptionSharing === true,
+          identity: snapshot.auth.executionIdentity,
+        };
+      },
+      Effect.mapError((cause) =>
+        cause._tag === "TextGenerationError"
+          ? cause
+          : new TextGenerationError({
+              operation,
+              detail: "Could not verify the selected helper's execution authorization.",
+              cause,
+            }),
+      ),
+    );
+    const identity = yield* checkExecution(undefined);
     return yield* installationGate.execute(
       selection.instanceId,
-      resolveInstance(registry, operation, selection.instanceId).pipe(
-        Effect.flatMap((service) => invoke(service, selection)),
-      ),
+      Effect.gen(function* () {
+        yield* checkExecution(identity);
+        const service = yield* resolveInstance(registry, operation, selection.instanceId);
+        return yield* invoke(service, selection);
+      }),
     );
   });
   return TextGeneration.of({
@@ -167,6 +278,7 @@ export const make = Effect.gen(function* () {
         "generateCommitMessage",
         input.modelSelection,
         input.projectId,
+        input.cwd,
         (service, modelSelection) => service.generateCommitMessage({ ...input, modelSelection }),
       );
     }),
@@ -175,6 +287,7 @@ export const make = Effect.gen(function* () {
         "generatePrContent",
         input.modelSelection,
         input.projectId,
+        input.cwd,
         (service, modelSelection) => service.generatePrContent({ ...input, modelSelection }),
       );
     }),
@@ -183,6 +296,7 @@ export const make = Effect.gen(function* () {
         "generateBranchName",
         input.modelSelection,
         input.projectId,
+        input.cwd,
         (service, modelSelection) => service.generateBranchName({ ...input, modelSelection }),
       );
     }),
@@ -191,6 +305,7 @@ export const make = Effect.gen(function* () {
         "generateReviewGuide",
         input.modelSelection,
         input.projectId,
+        input.cwd,
         (service, modelSelection) => service.generateReviewGuide({ ...input, modelSelection }),
       );
     }),
@@ -201,6 +316,7 @@ export const make = Effect.gen(function* () {
         "generateTranscriptionPostProcessing",
         input.modelSelection,
         null,
+        input.cwd,
         (service, modelSelection) =>
           service.generateTranscriptionPostProcessing({ ...input, modelSelection }),
       );
@@ -232,6 +348,7 @@ export const make = Effect.gen(function* () {
         "generateThreadTitle",
         input.modelSelection,
         input.projectId,
+        input.cwd,
         (textGeneration, modelSelection) =>
           Effect.gen(function* () {
             const linkedContext =

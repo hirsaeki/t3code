@@ -30,6 +30,7 @@ import * as EventSink from "./EventSink.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
+import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
 import * as ProviderTurnControlService from "./ProviderTurnControlService.ts";
 
 const driver = ProviderDriverKind.make("codex");
@@ -128,6 +129,7 @@ function makeProjection(input: {
 
 function layerProjectionStore(
   getProviderControlContext: ProjectionStore.ProjectionStoreV2["Service"]["getProviderControlContext"],
+  thread?: OrchestrationV2ThreadProjection["thread"],
 ) {
   return Layer.succeed(
     ProjectionStore.ProjectionStoreV2,
@@ -149,7 +151,8 @@ function layerProjectionStore(
       getThreadTitles: () => Effect.die("unused getThreadTitles"),
       getThreadLinkMetadata: () => Effect.die("unused getThreadLinkMetadata"),
       findGuestShareThreadId: () => Effect.die("unused findGuestShareThreadId"),
-      getThread: () => Effect.die("unused getThread"),
+      getThread: () =>
+        thread === undefined ? Effect.die("unused getThread") : Effect.succeed(thread),
       findThread: () => Effect.die("unused findThread"),
       getSettlementCandidates: () => Effect.die("unused getSettlementCandidates"),
       getThreadsWithPullRequests: () => Effect.die("unused getThreadsWithPullRequests"),
@@ -205,24 +208,32 @@ function layerProjectionStore(
 function layerSessions(
   liveSessionId: ProviderSessionId,
   runtime: ProviderAdapter.ProviderAdapterV2SessionRuntime,
+  executionDenial: NonNullable<
+    ProviderAdapterRegistry.ProviderAdapterRegistryV2["Service"]["executionDenial"]
+  > = () => Effect.undefined,
 ) {
-  return Layer.succeed(
-    ProviderSessionManager.ProviderSessionManagerV2,
-    ProviderSessionManager.ProviderSessionManagerV2.of({
-      shutdown: Effect.void,
-      open: () => Effect.die("unused open"),
-      get: (providerSessionId) =>
-        Effect.succeed(providerSessionId === liveSessionId ? Option.some(runtime) : Option.none()),
-      isLive: (providerSessionId) => Effect.succeed(providerSessionId === liveSessionId),
-      close: () => Effect.void,
-      closeInstance: () => Effect.void,
-      release: () => Effect.void,
-      detach: () => Effect.void,
-      otherWorkingThreads: () => Effect.succeed([]),
-      releaseUnlessBusy: () => Effect.succeed(true),
-      forgetLoadedProviderThread: () => Effect.void,
-      subscribePromptSuggestion: () => Stream.empty,
-    }),
+  return Layer.merge(
+    Layer.succeed(
+      ProviderSessionManager.ProviderSessionManagerV2,
+      ProviderSessionManager.ProviderSessionManagerV2.of({
+        shutdown: Effect.void,
+        open: () => Effect.die("unused open"),
+        get: (providerSessionId) =>
+          Effect.succeed(
+            providerSessionId === liveSessionId ? Option.some(runtime) : Option.none(),
+          ),
+        isLive: (providerSessionId) => Effect.succeed(providerSessionId === liveSessionId),
+        close: () => Effect.void,
+        closeInstance: () => Effect.void,
+        release: () => Effect.void,
+        detach: () => Effect.void,
+        otherWorkingThreads: () => Effect.succeed([]),
+        releaseUnlessBusy: () => Effect.succeed(true),
+        forgetLoadedProviderThread: () => Effect.void,
+        subscribePromptSuggestion: () => Stream.empty,
+      }),
+    ),
+    Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({ executionDenial }),
   );
 }
 
@@ -381,88 +392,130 @@ it.effect(
     }),
 );
 
-it.effect("steers a running turn with its sender and the thread's MCP app model context", () =>
-  Effect.gen(function* () {
-    const now = yield* DateTime.now;
-    const threadId = ThreadId.make("thread:steer-app-context");
-    const sessionId = ProviderSessionId.make("provider-session:steer-app-context");
-    const providerTurnId = ProviderTurnId.make("provider-turn:steer-app-context");
-    const attemptId = RunAttemptId.make("run-attempt:steer-app-context");
-    const providerThread = {
-      id: ProviderThreadId.make("provider-thread:steer-app-context"),
-      driver,
-      providerInstanceId,
-      providerSessionId: sessionId,
-    } as OrchestrationV2ProviderThread;
-    const projection = makeProjection({ now, threadId, providerThread, providerTurnId, attemptId });
-    const steered: Array<ProviderAdapter.ProviderAdapterV2SteerInput> = [];
-    const runtime = {
-      instanceId: providerInstanceId,
-      driver,
-      providerSessionId: sessionId,
-      steerTurn: (input: ProviderAdapter.ProviderAdapterV2SteerInput) =>
-        Effect.sync(() => void steered.push(input)),
-    } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
-    const layerControl = ProviderTurnControlService.layer.pipe(
-      Layer.provide(
-        Layer.mergeAll(
-          layerProjectionStore(() =>
-            Effect.succeed({
-              providerThread,
-              providerTurn: projection.providerTurns[0],
-              attempt: projection.attempts[0],
-              message: {
-                id: MessageId.make("message:steer-app-context"),
-                text: "What did the app report?",
-                attachments: [],
-                createdBy: "agent",
-                creationSource: "mcp",
-                senderThreadId: ThreadId.make("thread:steer-sender"),
-              } as unknown as NonNullable<
-                ProjectionStore.ProjectionProviderControlContext["message"]
-              >,
-              run: {
-                id: RunId.make("run:steer-app-context"),
-                status: "running",
-                activeAttemptId: attemptId,
-              } as OrchestrationV2Run,
+it.effect(
+  "steers with sender context and rejects subsequent steering after policy revocation",
+  () =>
+    Effect.gen(function* () {
+      const now = yield* DateTime.now;
+      const threadId = ThreadId.make("thread:steer-app-context");
+      const sessionId = ProviderSessionId.make("provider-session:steer-app-context");
+      const providerTurnId = ProviderTurnId.make("provider-turn:steer-app-context");
+      const attemptId = RunAttemptId.make("run-attempt:steer-app-context");
+      const providerThread = {
+        id: ProviderThreadId.make("provider-thread:steer-app-context"),
+        driver,
+        providerInstanceId,
+        providerSessionId: sessionId,
+      } as OrchestrationV2ProviderThread;
+      const projection = makeProjection({
+        now,
+        threadId,
+        providerThread,
+        providerTurnId,
+        attemptId,
+      });
+      const steered: Array<ProviderAdapter.ProviderAdapterV2SteerInput> = [];
+      const binding = { instanceId: providerInstanceId, identity: "original-steering-account" };
+      let permitted = true;
+      const executionChecks: Array<
+        Parameters<
+          NonNullable<
+            ProviderAdapterRegistry.ProviderAdapterRegistryV2["Service"]["executionDenial"]
+          >
+        >[1]
+      > = [];
+      const runtime = {
+        instanceId: providerInstanceId,
+        driver,
+        providerSessionId: sessionId,
+        providerSession: { cwd: "/workspace" },
+        steerTurn: (input: ProviderAdapter.ProviderAdapterV2SteerInput) =>
+          Effect.sync(() => void steered.push(input)),
+      } as unknown as ProviderAdapter.ProviderAdapterV2SessionRuntime;
+      const layerControl = ProviderTurnControlService.layer.pipe(
+        Layer.provide(
+          Layer.mergeAll(
+            layerProjectionStore(
+              () =>
+                Effect.succeed({
+                  providerThread,
+                  providerTurn: projection.providerTurns[0],
+                  attempt: projection.attempts[0],
+                  message: {
+                    id: MessageId.make("message:steer-app-context"),
+                    text: "What did the app report?",
+                    attachments: [],
+                    createdBy: "agent",
+                    creationSource: "mcp",
+                    senderThreadId: ThreadId.make("thread:steer-sender"),
+                    context: { version: 1, records: [], executionBinding: binding },
+                  } as unknown as NonNullable<
+                    ProjectionStore.ProjectionProviderControlContext["message"]
+                  >,
+                  run: {
+                    id: RunId.make("run:steer-app-context"),
+                    status: "running",
+                    activeAttemptId: attemptId,
+                    modelSelection,
+                  } as OrchestrationV2Run,
+                }),
+              projection.thread,
+            ),
+            layerSessions(sessionId, runtime, (_instanceId, input) =>
+              Effect.sync(() => {
+                executionChecks.push(input);
+                return permitted ? undefined : "Steering permission was revoked.";
+              }),
+            ),
+            Layer.mock(EventSink.EventSinkV2)({}),
+            Layer.mock(McpAppModelContext.McpAppModelContext)({
+              forThread: () =>
+                Effect.succeed([
+                  {
+                    itemId: "turn-item:call-1",
+                    server: "tools",
+                    tool: "picker",
+                    text: "Pressed: blue",
+                  },
+                ]),
             }),
           ),
-          layerSessions(sessionId, runtime),
-          Layer.mock(EventSink.EventSinkV2)({}),
-          Layer.mock(McpAppModelContext.McpAppModelContext)({
-            forThread: () =>
-              Effect.succeed([
-                {
-                  itemId: "turn-item:call-1",
-                  server: "tools",
-                  tool: "picker",
-                  text: "Pressed: blue",
-                },
-              ]),
-          }),
         ),
-      ),
-    );
+      );
 
-    yield* Effect.gen(function* () {
-      const control = yield* ProviderTurnControlService.ProviderTurnControlServiceV2;
-      yield* control.steer({
-        threadId,
-        providerSessionId: sessionId,
-        providerThreadId: providerThread.id,
-        providerTurnId,
-        messageId: MessageId.make("message:steer-app-context"),
-      });
-    }).pipe(Effect.provide(layerControl));
+      yield* Effect.gen(function* () {
+        const control = yield* ProviderTurnControlService.ProviderTurnControlServiceV2;
+        yield* control.steer({
+          threadId,
+          providerSessionId: sessionId,
+          providerThreadId: providerThread.id,
+          providerTurnId,
+          messageId: MessageId.make("message:steer-app-context"),
+        });
+        permitted = false;
+        const denied = yield* control
+          .steer({
+            threadId,
+            providerSessionId: sessionId,
+            providerThreadId: providerThread.id,
+            providerTurnId,
+            messageId: MessageId.make("message:steer-app-context"),
+          })
+          .pipe(Effect.result);
+        assert.equal(denied._tag, "Failure");
+      }).pipe(Effect.provide(layerControl));
 
-    assert.equal(steered.length, 1);
-    assert.equal(
-      steered[0]!.message.text,
-      '[T3 Code: the agent in T3 thread "thread:steer-sender" sent this message, not the user.]\n\nWhat did the app report?',
-    );
-    assert.deepEqual("appContext" in steered[0]! ? steered[0].appContext : undefined, [
-      { key: "mcp_app_turn-item_call-1", text: "Pressed: blue" },
-    ]);
-  }),
+      assert.equal(steered.length, 1);
+      assert.deepEqual(executionChecks, [
+        { origin: "delegation", binding, model: "gpt-5.4", cwd: "/workspace", fresh: true },
+        { origin: "delegation", binding, model: "gpt-5.4", cwd: "/workspace", fresh: true },
+      ]);
+      assert.equal(
+        steered[0]!.message.text,
+        '[T3 Code: the agent in T3 thread "thread:steer-sender" sent this message, not the user.]\n\nWhat did the app report?',
+      );
+      assert.deepEqual("appContext" in steered[0]! ? steered[0].appContext : undefined, [
+        { key: "mcp_app_turn-item_call-1", text: "Pressed: blue" },
+      ]);
+    }),
 );

@@ -4,6 +4,7 @@ import * as Path from "effect/Path";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as ClaudeAdapterV2 from "../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import * as ClaudeExecutionAuth from "./ClaudeExecutionAuth.ts";
 import * as CodexAdapterV2 from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
 import * as ProviderProcesses from "../process/providerProcesses.ts";
 import type * as CursorAgentSdk from "@t3tools/provider-cursor/server/CursorAgentSdk";
@@ -60,7 +61,7 @@ const resolveCursorWorkerLaunch = Effect.gen(function* () {
 
 /** Reuse the continuation worker's exact layer reference so memoization shares one queue. */
 export const layer = Layer.mergeAll(
-  ClaudeAdapterV2.layerQueryRunner,
+  ClaudeAdapterV2.layerQueryRunner.pipe(Layer.provide(ClaudeExecutionAuth.layer)),
   CodexAdapterV2.layerAppServerClientFactory,
   Layer.unwrap(
     Effect.gen(function* () {

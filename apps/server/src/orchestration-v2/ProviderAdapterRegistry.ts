@@ -1,6 +1,9 @@
 import {
   ProviderInstanceId,
   ProviderSetupError,
+  providerExecutionDenial,
+  type ProviderExecutionOrigin,
+  type OrchestrationMessageContext,
   type OrchestrationV2ProviderCapabilities,
   type ServerProvider,
 } from "@t3tools/contracts";
@@ -10,9 +13,13 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
+import type { ProviderWorkspaceSnapshot } from "@t3tools/provider-core/server/driver";
+
 import * as ModelManifest from "../provider/ModelManifest.ts";
 import { brokenRuntimeError } from "../provider/providerCompatibility.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import * as ServerSettings from "../serverSettings.ts";
+import { disallowedDriverReason } from "../policy/managedProviders.ts";
 import { ProviderAdapterDriverCreateError } from "@t3tools/provider-core/server/adapterDriver";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 
@@ -46,6 +53,16 @@ export interface ProviderAdapterRegistryV2Shape {
     instanceId: ProviderInstanceId,
   ) => Effect.Effect<ProviderAdapter.ProviderAdapterV2["Service"], ProviderAdapterRegistryV2Error>;
   readonly list: () => Effect.Effect<ReadonlyArray<ProviderInstanceId>>;
+  readonly executionDenial?: (
+    instanceId: ProviderInstanceId,
+    input: {
+      readonly origin: ProviderExecutionOrigin;
+      readonly binding?: OrchestrationMessageContext["executionBinding"];
+      readonly fresh?: boolean;
+      readonly model?: string;
+      readonly cwd?: string;
+    },
+  ) => Effect.Effect<string | undefined>;
   /** Cached for command decisions; fresh immediately before executing a guest request. */
   readonly canExecuteGuestRequest?: (
     instanceId: ProviderInstanceId,
@@ -70,12 +87,15 @@ export class ProviderAdapterRegistryV2 extends Context.Service<
 export const layerFromProviderInstanceRegistry: Layer.Layer<
   ProviderAdapterRegistryV2,
   never,
-  ProviderInstanceRegistry.ProviderInstanceRegistry | ModelManifest.ModelManifest
+  | ProviderInstanceRegistry.ProviderInstanceRegistry
+  | ModelManifest.ModelManifest
+  | ServerSettings.ServerSettingsService
 > = Layer.effect(
   ProviderAdapterRegistryV2,
   Effect.gen(function* () {
     const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
     const manifest = yield* ModelManifest.ModelManifest;
+    const settings = yield* ServerSettings.ServerSettingsService;
     return ProviderAdapterRegistryV2.of({
       get: Effect.fn("ProviderAdapterRegistryV2.get")(function (instanceId) {
         return instances.getInstance(instanceId).pipe(
@@ -160,6 +180,56 @@ export const layerFromProviderInstanceRegistry: Layer.Layer<
           Effect.map((available) => available.map((instance) => instance.instanceId)),
         );
       }),
+      executionDenial: Effect.fn("ProviderAdapterRegistry.executionDenial")(
+        function* (instanceId, input) {
+          const instance = yield* instances.getInstance(instanceId);
+          if (!instance?.enabled)
+            return "The selected provider instance is unavailable or disabled.";
+          if (
+            instance.auth?.isChangingCredentials &&
+            (yield* instance.auth.isChangingCredentials)
+          ) {
+            return "The selected provider's authentication is changing. Retry after sign-in finishes.";
+          }
+          const current = yield* settings.getSettings;
+          const managed = disallowedDriverReason(settings.managedPolicy, instance.driverKind);
+          if (managed !== undefined) return managed;
+          const snapshot: ProviderWorkspaceSnapshot = yield* instance.driverKind === "opencode" &&
+          input.cwd &&
+          instance.snapshotForCwd
+            ? instance.snapshotForCwd(input.cwd)
+            : input.fresh
+              ? instance.snapshot.refresh
+              : instance.snapshot.getSnapshot;
+          if (input.origin !== "interactive" && snapshot.workspaceModelsPending) {
+            return "The selected workspace model's effective authentication could not be verified. Refresh its configuration before retrying automation.";
+          }
+          const models = snapshot.workspaceModels
+            ? [...snapshot.workspaceModels, ...snapshot.models]
+            : snapshot.models;
+          const denial = providerExecutionDenial({
+            provider: snapshot,
+            origin: input.origin,
+            relaxed: current.providerAutomationRelaxed[instance.driverKind] === true,
+            helperConsent: current.helperTextGenerationEnabled,
+            model: models.find((model) => model.slug === input.model),
+          });
+          if (denial !== undefined) return denial;
+          if (
+            snapshot.auth.subscriptionSharing === true &&
+            (input.binding?.instanceId !== instanceId ||
+              !snapshot.auth.executionIdentity ||
+              input.binding.identity !== snapshot.auth.executionIdentity)
+          ) {
+            return "The ChatGPT account or sign-in changed, or this queued request has no owner authorization for it. Send a new request after reviewing the connected account. Existing work is never moved to another account automatically.";
+          }
+          return undefined;
+        },
+        Effect.orElseSucceed(
+          () =>
+            "Could not verify the destination's execution authorization. Refresh its authentication and retry.",
+        ),
+      ),
       canExecuteGuestRequest: Effect.fn("ProviderAdapterRegistry.canExecuteGuestRequest")(
         function* (instanceId, options) {
           const instance = yield* instances.getInstance(instanceId);

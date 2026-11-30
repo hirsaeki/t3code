@@ -40,6 +40,7 @@ import * as MilestoneEvents from "../milestones/MilestoneEvents.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
+import * as ProviderAdapterRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as PullRequestService from "../pullRequest/PullRequestService.ts";
 import * as PullRequestWatchService from "../pullRequest/PullRequestWatchService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
@@ -1526,11 +1527,40 @@ export const layerTools = Layer.mergeAll(
   layerMessageToolkit,
 );
 
+const makeOutboundExecutionDenial = Effect.gen(function* () {
+  const providers = yield* ProviderAdapterRegistry.ProviderAdapterRegistryV2;
+  const projections = yield* Effect.serviceOption(ProjectionStore.ProjectionStoreV2);
+  return Effect.fnUntraced(function* (fresh: boolean) {
+    const scope = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
+    const caller = Option.getOrUndefined(scope)?.thread;
+    if (caller === undefined) return undefined;
+    const context = Option.isSome(projections)
+      ? yield* projections.value
+          .getThreadProviderContext(caller.threadId, caller.providerInstanceId)
+          .pipe(Effect.orElseSucceed(() => undefined))
+      : undefined;
+    const session = context?.providerSessions.find(
+      (candidate) =>
+        candidate.id === caller.providerSessionId &&
+        candidate.providerInstanceId === caller.providerInstanceId,
+    );
+    return yield* (
+      providers.executionDenial?.(caller.providerInstanceId, {
+        origin: "delegation",
+        fresh,
+        ...(session?.model == null ? {} : { model: session.model }),
+        ...(session === undefined ? {} : { cwd: session.cwd }),
+      }) ?? Effect.succeed("Could not verify this agent's authorization to delegate work.")
+    );
+  });
+});
+
 const layerToolExposure = Layer.effect(
   McpToolExposure.McpToolExposure,
   Effect.gen(function* () {
     const server = yield* McpServer.McpServer;
-    return McpToolExposure.make(
+    const outboundDenial = yield* makeOutboundExecutionDenial;
+    const exposure = McpToolExposure.make(
       () =>
         server.tools
           // Search finds only what this caller could list; these predicates read the request's scope.
@@ -1543,19 +1573,47 @@ const layerToolExposure = Layer.effect(
           .map(({ tool }) => ({ name: tool.name, description: tool.description ?? "" })),
       () => server.notifications["notifications/tools/list_changed"]({}),
     );
+    return {
+      ...exposure,
+      search: Effect.fn("McpToolExposure.search")(function* (sessionId: string, query: string) {
+        const denied = yield* outboundDenial(false);
+        const found = yield* exposure.search(sessionId, query);
+        return denied === undefined ? found : found.filter((tool) => !HANDOFF_TOOLS.has(tool.name));
+      }),
+    };
   }),
 );
 
 /**
  * A provider session that sends `MCP_TOOL_EXPOSURE_HEADER: deferred` lists only
- * the direct tools and what its `tool_search` calls loaded. Calls are never
- * gated, and every other client lists everything but `tool_search`.
+ * the direct tools and what its `tool_search` calls loaded. Execution policy
+ * also removes prohibited handoffs and rejects their calls. Other clients
+ * list everything but `tool_search`.
  */
 const layerDeferredListing = McpServer.visibility(
   Effect.gen(function* () {
     const exposure = yield* McpToolExposure.McpToolExposure;
+    const outboundDenial = yield* makeOutboundExecutionDenial;
     // Untraced: it runs once per tool on every list request.
-    return Effect.fnUntraced(function* ({ method, target, headers }: McpServer.MiddlewareOptions) {
+    return Effect.fnUntraced(function* ({
+      method,
+      target,
+      payload,
+      headers,
+    }: McpServer.MiddlewareOptions) {
+      if (method !== "tools/list" && method !== "tools/call") return true;
+      const args = (payload as { readonly arguments?: unknown } | undefined)?.arguments;
+      if (
+        HANDOFF_TOOLS.has(target) ||
+        (method === "tools/call" &&
+          (isInputTargetHandoff(target, args) || hasAction(RESULT_TARGET_ACTIONS, target, args)))
+      ) {
+        const denied = yield* outboundDenial(method === "tools/call");
+        if (denied !== undefined) {
+          if (method === "tools/list") return false;
+          return yield* new McpSchema.Forbidden({ message: denied });
+        }
+      }
       if (method !== "tools/list") return true;
       const scope = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
       const providerSessionId = Option.getOrUndefined(scope)?.thread?.providerSessionId;

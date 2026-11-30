@@ -50,6 +50,7 @@ import { type DeepPartial, deepMerge } from "@t3tools/shared/Struct";
 import { fromJsonStringPretty, fromLenientJson } from "@t3tools/shared/schemaJson";
 import {
   applyServerSettingsPatch,
+  invalidateManagedHelperConsent,
   deriveLegacyProjectOverrides,
 } from "@t3tools/shared/serverSettings";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
@@ -202,6 +203,7 @@ function withoutUnknownSecretProviderConfigs(
 export function applyProviderInstanceMutation(
   settings: ServerSettings,
   mutation: ProviderInstanceMutation,
+  explicitlyEnabledHelpers = false,
 ): ServerSettings {
   const providerInstances = { ...settings.providerInstances };
   if (mutation.operation === "upsert" || mutation.operation === "create") {
@@ -209,7 +211,11 @@ export function applyProviderInstanceMutation(
   } else {
     delete providerInstances[mutation.instanceId];
   }
-  return { ...settings, providerInstances };
+  return invalidateManagedHelperConsent(
+    settings,
+    { ...settings, providerInstances },
+    explicitlyEnabledHelpers,
+  );
 }
 
 const secretProviderConfigGuards = new Map(
@@ -348,7 +354,11 @@ const makeTest = Effect.fn("serverSettings.makeTest")(function* (
         Effect.gen(function* () {
           yield* ensureProviderInstanceMutationAllowed(currentSettings, mutation, "test settings");
           const patched = applyServerSettingsPatch(currentSettings, patch);
-          return applyProviderInstanceMutation(patched, mutation);
+          return applyProviderInstanceMutation(
+            patched,
+            mutation,
+            patch.helperTextGenerationEnabled === true,
+          );
         }),
       ),
     withSettingsSnapshot: (use) =>
@@ -1422,7 +1432,11 @@ const make = Effect.gen(function* () {
           yield* ensureSecretProviderWritesAllowed(patch, settingsPath);
           yield* ensureProviderInstanceMutationAllowed(current, mutation, settingsPath);
           const patched = applyServerSettingsPatch(current, patch);
-          return applyProviderInstanceMutation(patched, mutation);
+          return applyProviderInstanceMutation(
+            patched,
+            mutation,
+            patch.helperTextGenerationEnabled === true,
+          );
         }),
       ),
     withSettingsSnapshot,

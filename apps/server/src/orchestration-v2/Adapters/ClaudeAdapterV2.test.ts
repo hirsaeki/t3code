@@ -1,3 +1,4 @@
+import * as ClaudeExecutionAuth from "../../provider/ClaudeExecutionAuth.ts";
 // @effect-diagnostics nodeBuiltinImport:off -- workflow fixtures use files and the fake Claude CLI uses Node streams
 import * as NodeEvents from "node:events";
 import * as NodeFS from "node:fs";
@@ -149,6 +150,11 @@ beforeEach(() => {
     provenance: {},
     sources: [],
   });
+});
+
+const verifiedApiAuth = Layer.succeed(ClaudeExecutionAuth.ClaudeExecutionAuth, {
+  check: () => Effect.succeed("api" as const),
+  checkRuntime: () => Effect.void,
 });
 
 const DEFAULT_CLAUDE_SETTINGS = Schema.decodeSync(ClaudeSettings)({});
@@ -3126,6 +3132,7 @@ describe("ClaudeAdapterV2 native fork", () => {
       const realRunner = yield* ClaudeAdapterV2.ClaudeAgentSdkQueryRunner.pipe(
         Effect.provide(
           ClaudeAdapterV2.layerQueryRunner.pipe(
+            Layer.provide(verifiedApiAuth),
             Layer.provide(PortScanner.layerTest),
             Layer.provide(
               Layer.succeed(ProviderEventLoggers.ProviderEventLoggers, {
@@ -3406,7 +3413,12 @@ describe("ClaudeAdapterV2 MCP credential channel", () => {
         },
       });
     }).pipe(
-      Effect.provide(ClaudeAdapterV2.layerQueryRunner.pipe(Layer.provide(PortScanner.layerTest))),
+      Effect.provide(
+        ClaudeAdapterV2.layerQueryRunner.pipe(
+          Layer.provide(verifiedApiAuth),
+          Layer.provide(PortScanner.layerTest),
+        ),
+      ),
       Effect.provideService(ProviderEventLoggers.ProviderEventLoggers, {
         ...ProviderEventLoggers.NoOpProviderEventLoggers,
         native,

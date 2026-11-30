@@ -2213,7 +2213,7 @@ export function ThreadsSettingsPanel() {
           settingKeys={["helperTextGenerationEnabled"]}
           title={gt("AI text helpers")}
           description={gt(
-            "Allow automatic titles and requested branch, commit, PR, review, and transcript helpers to send content to the configured models. They use those accounts' quota or API billing. Off keeps titles local and makes no helper model calls. Helpers never switch providers automatically.",
+            "Allow automatic titles and requested branch, commit, PR, review, and transcript helpers to send content to the configured models. They use those accounts' quota or API billing. Choosing a new managed ChatGPT account turns this off until you enable it again. Off keeps titles local and makes no helper model calls. Helpers never switch providers automatically.",
           )}
           control={
             <ScopedSwitch

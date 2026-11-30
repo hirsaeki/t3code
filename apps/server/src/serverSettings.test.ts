@@ -151,6 +151,61 @@ function strictSecretReferencePaths(
 }
 
 it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("server settings", (it) => {
+  it.effect("revokes helper enablement when a selected instance changes to managed sign-in", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const instanceId = ProviderInstanceId.make("codex");
+      yield* service.updateSettings({ helperTextGenerationEnabled: true });
+      const mutation = {
+        operation: "upsert" as const,
+        instanceId,
+        instance: {
+          driver: ProviderDriverKind.make("codex"),
+          config: { setupMode: "managed" },
+        },
+      };
+      assert.isFalse((yield* service.updateProviderInstance(mutation)).helperTextGenerationEnabled);
+      assert.isTrue(
+        (yield* service.updateProviderInstance(mutation, {
+          helperTextGenerationEnabled: true,
+        })).helperTextGenerationEnabled,
+      );
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      const persisted = yield* decodeServerSettingsJson(
+        yield* fs.readFileString(config.settingsPath),
+      );
+      assert.isTrue(persisted.helperTextGenerationEnabled);
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
+  it.effect("persists independent provider automation choices and their reversal", () =>
+    Effect.gen(function* () {
+      const service = yield* ServerSettingsModule.ServerSettingsService;
+      const config = yield* ServerConfig.ServerConfig;
+      const fs = yield* FileSystem.FileSystem;
+      assert.deepEqual((yield* service.getSettings).providerAutomationRelaxed, {});
+      yield* service.updateSettings({
+        providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: true },
+      });
+      yield* service.updateSettings({
+        providerAutomationRelaxed: { [ProviderDriverKind.make("codex")]: true },
+      });
+      yield* service.updateSettings({
+        providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: false },
+      });
+      const saved = yield* decodeServerSettingsJson(yield* fs.readFileString(config.settingsPath));
+      assert.deepEqual(saved.providerAutomationRelaxed, {
+        [ProviderDriverKind.make("antigravity")]: false,
+        [ProviderDriverKind.make("codex")]: true,
+      });
+      assert.deepEqual(
+        (yield* service.getSettings).providerAutomationRelaxed,
+        saved.providerAutomationRelaxed,
+      );
+    }).pipe(Effect.provide(layerServerSettings())),
+  );
+
   it.effect("serializes concurrent model preference edits without cancelling duplicate adds", () =>
     Effect.gen(function* () {
       const service = yield* ServerSettingsModule.ServerSettingsService;
@@ -2479,6 +2534,37 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         enableAgentDeviceAccess: { value: false, locked: true },
       },
     };
+
+    it.effect("cannot relax automation while the provider policy map is locked", () =>
+      Effect.gen(function* () {
+        const service = yield* ServerSettingsModule.ServerSettingsService;
+        const config = yield* ServerConfig.ServerConfig;
+        const fs = yield* FileSystem.FileSystem;
+        yield* fs.writeFileString(
+          config.settingsPath,
+          JSON.stringify({
+            providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: true },
+          }),
+        );
+        assert.deepEqual((yield* service.getSettings).providerAutomationRelaxed, {});
+        const denied = yield* service
+          .updateSettings({
+            providerAutomationRelaxed: { [ProviderDriverKind.make("antigravity")]: true },
+          })
+          .pipe(Effect.flip);
+        assert.equal(denied.operation, "write-managed-setting");
+        assert.equal(denied.managedSetting, "providerAutomationRelaxed");
+        assert.deepEqual((yield* service.getSettings).providerAutomationRelaxed, {});
+      }).pipe(
+        Effect.provide(
+          layerServerSettings({
+            schemaVersion: 1,
+            organization: "Example Corp",
+            settings: { providerAutomationRelaxed: { value: {}, locked: true } },
+          }),
+        ),
+      ),
+    );
 
     it.effect("uses policy defaults until the user picks something else", () =>
       Effect.gen(function* () {
