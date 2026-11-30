@@ -106,10 +106,11 @@ export function useWelcomePermissions(environmentId: EnvironmentId, config: Serv
       } else {
         failed();
       }
-    } finally {
-      savingRef.current = false;
-      setSaving(false);
+    } catch {
+      failed();
     }
+    savingRef.current = false;
+    setSaving(false);
   };
 
   return {

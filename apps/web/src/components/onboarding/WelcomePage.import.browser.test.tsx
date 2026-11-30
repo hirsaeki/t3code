@@ -3,6 +3,7 @@ import {
   AuthAccessWriteScope,
   AuthOrchestrationOperateScope,
   AuthOrchestrationReadScope,
+  AuthProvidersManageScope,
   AuthRelayReadScope,
   AuthRelayWriteScope,
   AuthSettingsWriteScope,
@@ -223,6 +224,7 @@ function session(scopes: ReadonlyArray<AuthEnvironmentScope>): AuthSessionState 
   return {
     authenticated: true,
     scopes: [AuthOrchestrationReadScope, ...scopes],
+    permissions: [AuthOrchestrationReadScope, ...scopes],
     auth: {
       policy: "remote-reachable",
       bootstrapMethods: ["one-time-token"],
@@ -347,9 +349,9 @@ function setup() {
   for (const id of [primaryId]) {
     state.sessions.set(
       id,
-      Atom.make<SessionResult>(AsyncResult.success(session([AuthOrchestrationOperateScope]))).pipe(
-        Atom.keepAlive,
-      ),
+      Atom.make<SessionResult>(
+        AsyncResult.success(session([AuthOrchestrationOperateScope, AuthProvidersManageScope])),
+      ).pipe(Atom.keepAlive),
     );
   }
   state.projects = Atom.make<ReadonlyArray<Project>>([]).pipe(Atom.keepAlive);
@@ -478,8 +480,10 @@ it("shows permissions without allowing a restricted connection to change them", 
   });
   await using _screen = await mountWelcome();
   expect(pageText()).toContain("Require approval for new devices");
+  const radios = [...document.querySelectorAll('[role="radio"]')];
+  expect(radios).toHaveLength(4);
   expect(
-    [...document.querySelectorAll('[role="radio"]')].every(
+    radios.every(
       (radio) => radio.hasAttribute("disabled") || radio.getAttribute("aria-disabled") === "true",
     ),
   ).toBe(true);
@@ -809,7 +813,9 @@ it("checks an agent again once its install command finishes in the setup termina
   using _now = setup();
   appAtomRegistry.set(
     sessionAtom(primaryId),
-    AsyncResult.success(session([AuthOrchestrationOperateScope, AuthTerminalOperateScope])),
+    AsyncResult.success(
+      session([AuthOrchestrationOperateScope, AuthProvidersManageScope, AuthTerminalOperateScope]),
+    ),
   );
   appAtomRegistry.set(state.config as Atom.Writable<unknown>, {
     cwd: "/Users/dev",
