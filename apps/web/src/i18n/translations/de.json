@@ -13002,7 +13002,6 @@
   "b7df38b7d8792d78": "Leitfaden öffnen",
   "9e91e9a77b664e4e": "Review-Leitfaden konnte nicht gestartet werden",
   "7f9b58ed2ce2cf5d": "Gilt für Delegation, Workflows, Zeitpläne und Helfer für alle Konten dieses Anbieters auf diesem Gerät. Gelockerte Prüfungen erteilen keine vertragliche Erlaubnis. Erforderliche Einwilligungen, Kontogrenzen, bestätigte Authentifizierung und Sicherheitsrichtlinien gelten weiterhin. Ausschalten stellt die vorsichtigen Prüfungen vor dem nächsten Aufruf wieder her.",
-  "a77ac0c74727e726": "Lockert Automatisierungsprüfungen für geschäftliches OAuth. Delegation über privates OAuth und unbestätigte Authentifizierung bleiben gesperrt.",
   "ad9f1e0209708e26": "Das Agent SDK erfordert weiterhin unterstützte API- oder Cloud-Authentifizierung; die Nutzung über Abonnements bleibt gesperrt.",
   "70c77085b792ca77": "Native Codex-Automatisierung wird unterstützt. Verwaltete ChatGPT-Helfer benötigen weiterhin eine Einwilligung; andere verwaltete Automatisierungen bleiben gesperrt.",
   "422ca0ae517a2901": "Unterstützte native Automatisierung bleibt verfügbar. Kontoberechtigungen und Administratorbeschränkungen gelten weiterhin.",

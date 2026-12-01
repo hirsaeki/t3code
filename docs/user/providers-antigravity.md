@@ -89,9 +89,13 @@ Questions with fixed choices still need one of the offered answers, even in
 Google account sign-in keeps Antigravity's own instructions and conversation history.
 T3 does not add system instructions or offer conversation replay through **Edit from here**
 or provider handoffs for that route. Native session resume, `/compact`, and native subagents
-remain available. Google's [ACP guidance](https://antigravity.google/docs/ide/extensions/acp/)
-and [consumer-plan clarification](https://discuss.ai.google.dev/t/a-question-regarding-the-usage-limitations-of-antigravity-acp/202556/2)
-distinguish a direct editor session from an external agent harness.
+remain available. Google's revised [terms, section 6](https://antigravity.google/terms)
+and [FAQ](https://antigravity.google/docs/faq) permit use of the unmodified native
+harness through supported interfaces, including ACP and agent-to-agent delegation.
+With verified personal Google OAuth, T3 permits native delegation, workflows and
+scheduled agent work by default. T3 retains its separate restrictions on text
+helpers and injected history; unknown authentication remains blocked. See the
+[provider execution policy](./provider-execution-policy.md).
 
 With explicitly selected Gemini API, Agent Platform, or Gemini Enterprise authentication,
 [Edit from here](./composer.md#edit-an-earlier-prompt) can rebuild the conversation on web

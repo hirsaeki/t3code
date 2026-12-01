@@ -5695,7 +5695,6 @@
   "856812e7e1fc445e": "Verktygsanrop i chatten",
   "8d545d54c0a9e950": "Dölj kommandon, redigeringar och sökningar som agenter kör. Dölj lyckade behåller misslyckanden. Zen visar bara slutliga svar. Godkännanden, frågor och fel visas alltid.",
   "7f9b58ed2ce2cf5d": "Gäller delegering, arbetsflöden, scheman och hjälpfunktioner för alla konton hos den här leverantören på enheten. Lättade kontroller ger inget avtalsmässigt tillstånd. Nödvändigt samtycke, kontogränser, verifierad autentisering och säkerhetspolicyer gäller fortfarande. Stäng av för att återställa försiktiga kontroller före nästa anrop.",
-  "a77ac0c74727e726": "Lättar på automatiseringskontroller för företags-OAuth. Delegering med konsument-OAuth och overifierad autentisering förblir blockerade.",
   "ad9f1e0209708e26": "Agent SDK kräver fortfarande API- eller molnautentisering som stöds; användning via prenumeration förblir blockerad.",
   "70c77085b792ca77": "Inbyggd Codex-automatisering stöds. Hanterade ChatGPT-hjälpfunktioner kräver fortfarande samtycke; annan hanterad automatisering förblir blockerad.",
   "422ca0ae517a2901": "Inbyggd automatisering som stöds är fortsatt tillgänglig. Kontobehörigheter och administratörens begränsningar gäller fortfarande.",

@@ -11,12 +11,6 @@ export function providerAutomationDetail(
   resolve: MFunctionType = mFallback,
 ): string {
   switch (driver) {
-    case "antigravity":
-      return resolve(
-        msg(
-          "Relaxes business OAuth automation checks. Consumer OAuth delegation and unverified authentication stay blocked.",
-        ),
-      );
     case "claudeAgent":
       return resolve(
         msg(

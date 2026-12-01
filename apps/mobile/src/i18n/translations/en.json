@@ -5697,7 +5697,6 @@
   "856812e7e1fc445e": "Tool calls in chat",
   "8d545d54c0a9e950": "Hide the commands, edits, and searches agents run. Hide successful keeps failures. Zen shows only final answers. Approvals, questions, and errors always show.",
   "7f9b58ed2ce2cf5d": "Applies to delegation, workflows, schedules and helpers for every account of this provider on this device. Relaxing checks grants no contractual permission. Required consent, account boundaries, known authentication and security policies still apply. Turn off to restore conservative checks before the next dispatch.",
-  "a77ac0c74727e726": "Relaxes business OAuth automation checks. Consumer OAuth delegation and unverified authentication stay blocked.",
   "ad9f1e0209708e26": "The Agent SDK still requires supported API or cloud authentication; subscription routing stays blocked.",
   "70c77085b792ca77": "Native Codex automation is supported. Managed ChatGPT helpers still need consent; other managed automation stays blocked.",
   "422ca0ae517a2901": "Supported native automation remains available. Account permissions and administrator limits still apply.",

@@ -39,15 +39,29 @@ const cases: ReadonlyArray<PolicyCase> = [
     origin: "interactive",
     allowed: true,
   },
-  ...(["delegation", "background", "helper", "history-replay"] as const).map((origin) => ({
-    name: `Antigravity consumer ${origin} remains prohibited`,
+  ...(["delegation", "background"] as const).flatMap((origin) => [
+    {
+      name: `verified Antigravity consumer ${origin} is supported by default`,
+      provider: provider("antigravity", "oauth-personal"),
+      origin,
+      allowed: true,
+    },
+    {
+      name: `unverified Antigravity consumer ${origin} stays blocked`,
+      provider: provider("antigravity", "oauth-personal", { status: "unknown" }),
+      origin,
+      allowed: false,
+    },
+  ]),
+  ...(["helper", "history-replay"] as const).map((origin) => ({
+    name: `Antigravity consumer ${origin} remains restricted in T3`,
     provider: provider("antigravity", "oauth-personal"),
     origin,
     helperConsent: true,
     allowed: false,
   })),
   ...([undefined, "unknown", "terminal-login"] as const).map((type) => ({
-    name: `Antigravity ${type ?? "missing"} auth cannot establish API billing`,
+    name: `Antigravity ${type ?? "missing"} auth cannot establish an effective route`,
     provider: provider("antigravity", type),
     origin: "delegation" as const,
     allowed: false,
@@ -271,3 +285,12 @@ it("defaults an absent override to the same restriction as an explicit false", (
     providerExecutionDenial({ ...input, relaxed: false }),
   );
 });
+
+it.each(["delegation", "background"] as const)(
+  "allows authenticated personal Antigravity %s without an override",
+  (origin) => {
+    expect(
+      providerExecutionDenial({ provider: provider("antigravity", "oauth-personal"), origin }),
+    ).toBeUndefined();
+  },
+);

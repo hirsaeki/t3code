@@ -2193,6 +2193,7 @@ describe("OrchestratorMcpService provider resolution", () => {
             instanceId: antigravityInstanceId,
             driver: ProviderDriverKind.make("antigravity"),
             model: "ant-model",
+            auth: { status: "authenticated", type: "oauth-personal" },
           }),
           providerSnapshot({
             instanceId: disabledAntigravityInstanceId,
@@ -2943,7 +2944,6 @@ describe("OrchestratorMcpService provider resolution", () => {
   );
 
   it.effect.each([
-    { driver: "antigravity", type: "oauth-personal", subscriptionSharing: false },
     { driver: "antigravity", type: "terminal-login", subscriptionSharing: false },
     { driver: "codex", type: "chatgpt", subscriptionSharing: true },
     { driver: "opencode", type: "oauth", subscriptionSharing: false },

@@ -13002,7 +13002,6 @@
   "b7df38b7d8792d78": "Ouvrir le guide",
   "9e91e9a77b664e4e": "Impossible de démarrer un guide de revue",
   "7f9b58ed2ce2cf5d": "S’applique à la délégation, aux workflows, aux planifications et aux assistants de tous les comptes de ce fournisseur sur cet appareil. Assouplir les contrôles n’accorde aucune autorisation contractuelle. Le consentement requis, les limites entre comptes, l’authentification vérifiée et les politiques de sécurité restent applicables. Désactivez cette option pour rétablir les contrôles prudents avant le prochain envoi.",
-  "a77ac0c74727e726": "Assouplit les contrôles d’automatisation OAuth professionnel. La délégation OAuth grand public et l’authentification non vérifiée restent bloquées.",
   "ad9f1e0209708e26": "L’Agent SDK exige toujours une authentification API ou cloud prise en charge ; le routage via un abonnement reste bloqué.",
   "70c77085b792ca77": "L’automatisation native de Codex est prise en charge. Les assistants ChatGPT gérés nécessitent toujours un consentement ; les autres automatisations gérées restent bloquées.",
   "422ca0ae517a2901": "L’automatisation native prise en charge reste disponible. Les autorisations du compte et les limites de l’administrateur continuent de s’appliquer.",

@@ -64,14 +64,17 @@ export function providerExecutionDenial(input: {
   }
 
   if (provider.driver === "antigravity" && !interactive) {
-    if (method === "oauth-personal") {
-      return "Antigravity consumer OAuth cannot run external delegation, application-driven background work, or replayed history. Use a direct native ACP session or explicitly configure a supported API/cloud authentication path.";
-    }
     if (
       auth.status !== "authenticated" ||
-      !["gemini-api-key", "agent-platform", "oauth-business"].includes(method)
+      !["gemini-api-key", "agent-platform", "oauth-business", "oauth-personal"].includes(method)
     ) {
-      return "Antigravity automation requires a verified effective authentication method. Cached or terminal login and the presence of an API key do not establish API billing. Select and authenticate a supported API/cloud path explicitly.";
+      return "Antigravity automation requires a verified effective authentication method. Cached or terminal login and the presence of an API key do not establish the selected authentication path. Sign in or explicitly configure supported API/cloud authentication.";
+    }
+    if (method === "oauth-personal") {
+      // Updated Antigravity terms permit orchestration of the unmodified native harness.
+      return origin === "delegation" || origin === "background"
+        ? undefined
+        : "Antigravity consumer OAuth supports native agent orchestration, but T3 still restricts text helpers and injected history. Select a supported API/cloud authentication path for those uses.";
     }
     if (method === "oauth-business" && input.relaxed !== true) {
       return "Antigravity business OAuth automation is restricted conservatively because applicable enterprise permissions vary. Verify your agreement before explicitly relaxing this provider's precautionary restriction, or select API/cloud authentication.";

@@ -5689,7 +5689,6 @@
   "856812e7e1fc445e": "Chamadas de ferramentas no chat",
   "8d545d54c0a9e950": "Oculta os comandos, edições e pesquisas que os agentes executam. \"Ocultar bem-sucedidas\" mantém as falhas. Zen mostra só as respostas finais. Aprovações, perguntas e erros sempre aparecem.",
   "7f9b58ed2ce2cf5d": "Aplica-se à delegação, aos fluxos de trabalho, aos agendamentos e aos assistentes de todas as contas deste provedor neste dispositivo. Flexibilizar as verificações não concede permissão contratual. O consentimento necessário, os limites entre contas, a autenticação verificada e as políticas de segurança continuam valendo. Desative para restaurar as verificações conservadoras antes do próximo envio.",
-  "a77ac0c74727e726": "Flexibiliza as verificações de automação de OAuth empresarial. A delegação via OAuth de consumidor e a autenticação não verificada continuam bloqueadas.",
   "ad9f1e0209708e26": "O Agent SDK ainda exige autenticação de API ou nuvem compatível; o uso por assinatura continua bloqueado.",
   "70c77085b792ca77": "A automação nativa do Codex é compatível. Os assistentes de ChatGPT gerenciados ainda exigem consentimento; as outras automações gerenciadas continuam bloqueadas.",
   "422ca0ae517a2901": "A automação nativa compatível continua disponível. As permissões da conta e os limites do administrador continuam valendo.",
