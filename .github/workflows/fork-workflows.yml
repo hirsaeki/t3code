@@ -4,7 +4,7 @@ name: fork-workflows
 # Open an issue as the personal repository owner:
 #   [workflow-status]           (no body required)
 #   [configure-fork-workflows]   (raw JSON body, e.g.)
-#     {"enable":["ci.yml"],"disable":["release.yml"]}
+#     {"enable":["fork-validation.yml"],"disable":["ci.yml"]}
 # Only listed workflows are changed. An empty array is allowed.
 # A successful result comment is posted before closing the request issue.
 # On failure the issue stays open. Do not rerun a closed request.
