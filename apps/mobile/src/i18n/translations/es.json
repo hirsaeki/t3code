@@ -5689,7 +5689,6 @@
   "856812e7e1fc445e": "Llamadas a herramientas en el chat",
   "8d545d54c0a9e950": "Oculta los comandos, ediciones y búsquedas que ejecutan los agentes. Ocultar las correctas mantiene los fallos. Zen solo muestra las respuestas finales. Las aprobaciones, preguntas y errores siempre se muestran.",
   "7f9b58ed2ce2cf5d": "Se aplica a la delegación, los flujos de trabajo, las programaciones y los asistentes de todas las cuentas de este proveedor en este dispositivo. Relajar las comprobaciones no concede permiso contractual. Siguen aplicándose el consentimiento requerido, los límites entre cuentas, la autenticación verificada y las políticas de seguridad. Desactívalo para restaurar las comprobaciones conservadoras antes del siguiente envío.",
-  "a77ac0c74727e726": "Relaja las comprobaciones de automatización de OAuth empresarial. La delegación con OAuth de consumo y la autenticación sin verificar siguen bloqueadas.",
   "ad9f1e0209708e26": "El Agent SDK sigue requiriendo autenticación de API o nube compatible; el uso mediante suscripciones sigue bloqueado.",
   "70c77085b792ca77": "Se admite la automatización nativa de Codex. Los asistentes de ChatGPT administrados siguen necesitando consentimiento; las demás automatizaciones administradas siguen bloqueadas.",
   "422ca0ae517a2901": "La automatización nativa compatible sigue disponible. Se siguen aplicando los permisos de la cuenta y los límites del administrador.",

@@ -13011,7 +13011,6 @@
   "b7df38b7d8792d78": "Open guide",
   "9e91e9a77b664e4e": "Could not start a review guide",
   "7f9b58ed2ce2cf5d": "Applies to delegation, workflows, schedules and helpers for every account of this provider on this device. Relaxing checks grants no contractual permission. Required consent, account boundaries, known authentication and security policies still apply. Turn off to restore conservative checks before the next dispatch.",
-  "a77ac0c74727e726": "Relaxes business OAuth automation checks. Consumer OAuth delegation and unverified authentication stay blocked.",
   "ad9f1e0209708e26": "The Agent SDK still requires supported API or cloud authentication; subscription routing stays blocked.",
   "70c77085b792ca77": "Native Codex automation is supported. Managed ChatGPT helpers still need consent; other managed automation stays blocked.",
   "422ca0ae517a2901": "Supported native automation remains available. Account permissions and administrator limits still apply.",

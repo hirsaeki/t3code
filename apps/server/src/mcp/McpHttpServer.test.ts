@@ -2172,6 +2172,7 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
         tool("t3_pending_request", "Reads or answers a request."),
         tool("t3_thread_transfer", "Forks or merges context."),
       );
+      let consumerAuthenticated = true;
       const reads = McpToolAccess.reads(() => Effect.succeed({}));
       const serverLayer = McpHttpServer.layerMcpTransport(
         Layer.mergeAll(
@@ -2197,10 +2198,12 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
                   ? providerExecutionDenial({
                       provider: {
                         driver: ProviderDriverKind.make("antigravity"),
-                        auth: { status: "authenticated", type: "oauth-personal" },
+                        auth: {
+                          status: consumerAuthenticated ? "authenticated" : "unknown",
+                          type: "oauth-personal",
+                        },
                       },
                       origin: input.origin,
-                      relaxed: true,
                     })
                   : undefined,
               ),
@@ -2285,6 +2288,10 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
       ];
       expect(yield* deferring.listed).toEqual(["delegate_task", "tool_search"]);
       expect(yield* other.listed).toEqual(allTools);
+      expect(yield* consumer.listed).toEqual(["delegate_task", "tool_search"]);
+      expect((yield* consumer.call("delegate_task", {})).structuredContent).toEqual({});
+      expect((yield* consumer.call("schedule_task", {})).structuredContent).toEqual({});
+      consumerAuthenticated = false;
       expect(yield* consumer.listed).toEqual(["tool_search"]);
       for (const [name, action] of [
         ["delegate_task", undefined],
@@ -2296,7 +2303,7 @@ it.effect("lists optional tools to a deferring client only after tool_search loa
         ["t3_thread_transfer", "merge_back"],
       ] as const) {
         expect(JSON.stringify(yield* consumer.rawCall(name, action ? { action } : {}))).toContain(
-          "Antigravity consumer OAuth",
+          "Antigravity automation requires a verified effective authentication method",
         );
       }
       expect((yield* consumer.call("preview_open", {})).structuredContent).toEqual({});

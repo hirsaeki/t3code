@@ -13009,7 +13009,6 @@
   "b7df38b7d8792d78": "Öppna guiden",
   "9e91e9a77b664e4e": "Kunde inte starta en granskningsguide",
   "7f9b58ed2ce2cf5d": "Gäller delegering, arbetsflöden, scheman och hjälpfunktioner för alla konton hos den här leverantören på enheten. Lättade kontroller ger inget avtalsmässigt tillstånd. Nödvändigt samtycke, kontogränser, verifierad autentisering och säkerhetspolicyer gäller fortfarande. Stäng av för att återställa försiktiga kontroller före nästa anrop.",
-  "a77ac0c74727e726": "Lättar på automatiseringskontroller för företags-OAuth. Delegering med konsument-OAuth och overifierad autentisering förblir blockerade.",
   "ad9f1e0209708e26": "Agent SDK kräver fortfarande API- eller molnautentisering som stöds; användning via prenumeration förblir blockerad.",
   "70c77085b792ca77": "Inbyggd Codex-automatisering stöds. Hanterade ChatGPT-hjälpfunktioner kräver fortfarande samtycke; annan hanterad automatisering förblir blockerad.",
   "422ca0ae517a2901": "Inbyggd automatisering som stöds är fortsatt tillgänglig. Kontobehörigheter och administratörens begränsningar gäller fortfarande.",
