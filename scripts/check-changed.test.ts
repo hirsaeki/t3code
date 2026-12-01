@@ -49,6 +49,15 @@ describe("check:changed", () => {
     assert.deepStrictEqual(decide(["docs/user/install.md"], packages, false).affected, []);
   });
 
+  it("runs mobile native checks when either CI definition changes", () => {
+    const packages = readWorkspace();
+    for (const workflow of ["ci.yml", "fork-validation.yml"]) {
+      assert.isTrue(
+        decide([`.github/workflows/${workflow}`], packages, false).outputs.mobile_native,
+      );
+    }
+  });
+
   it.effect(
     "keeps weighted steps within the budget, in order, and serial steps one at a time",
     () =>
